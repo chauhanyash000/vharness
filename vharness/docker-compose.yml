@@ -1,0 +1,69 @@
+# docker compose up --build        then open http://127.0.0.1:8000
+# Requires vharness/.env (copy .env.example). Your data goes in ../data (see data/README.md).
+name: vharness
+
+networks:
+  internal:          # harness, sandbox and app talk here. No route to the internet.
+    internal: true
+  egress: {}         # only the app joins this, for ScaleDown / model / Solana calls
+
+volumes:
+  state: {}          # harness signing key + imported data (harness only)
+  work: {}           # per-run work folders shared by harness and sandbox ONLY
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  sandbox:
+    <<: *hardened
+    build: {context: ., target: sandbox}
+    networks: [internal]
+    volumes: ["work:/work"]
+    tmpfs: ["/tmp:size=64m"]
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8020/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  harness:
+    <<: *hardened
+    build: {context: ., target: harness}
+    networks: [internal]
+    depends_on:
+      sandbox: {condition: service_healthy}
+    volumes:
+      - "state:/state"
+      - "work:/work"
+      - "./policy.json:/config/policy.json:ro"
+      - "../data:/data:ro"
+    tmpfs: ["/tmp:size=64m"]
+    pids_limit: 128
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8010/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    <<: *hardened
+    build: {context: ., target: app}
+    networks: [internal, egress]
+    depends_on:
+      harness: {condition: service_healthy}
+    env_file:
+      - path: .env
+        required: false   # without it the app runs scripted demo agents
+    volumes: ["./policy.json:/config/policy.json:ro"]
+    tmpfs: ["/tmp:size=32m"]
+    ports: ["127.0.0.1:8000:8000"]
+    pids_limit: 128
+    mem_limit: 512m

@@ -1,0 +1,169 @@
+{
+  "name": "brainwave-analyst-v1",
+  "tools": {
+    "journey_metrics": {
+      "event_column": "event_type",
+      "session_column": "user_session",
+      "dimension_column": "brand",
+      "view_event": "view",
+      "conversion_event": "purchase"
+    },
+    "sql_query": {
+      "datasource": "events",
+      "max_rows": 25,
+      "max_sql_chars": 2000,
+      "sql_blocklist": [
+        "ALTER",
+        "ATTACH",
+        "CALL",
+        "CREATE",
+        "DELETE",
+        "DETACH",
+        "DROP",
+        "EDIT",
+        "EXEC",
+        "FTS3_TOKENIZER",
+        "GRANT",
+        "INSERT",
+        "INTO",
+        "JOIN",
+        "LOAD_EXTENSION",
+        "MERGE",
+        "PRAGMA",
+        "RANDOMBLOB",
+        "READFILE",
+        "REPLACE",
+        "REVOKE",
+        "TRUNCATE",
+        "UNION",
+        "UPDATE",
+        "VACUUM",
+        "WITH",
+        "WRITEFILE",
+        "ZEROBLOB"
+      ],
+      "sensitive_columns": [
+        "user_id",
+        "user_session"
+      ],
+      "max_query_seconds": 90
+    },
+    "run_analysis": {
+      "max_code_bytes": 20000,
+      "timeout_s": 15,
+      "forbidden_modules": [
+        "ctypes",
+        "dbm",
+        "ftplib",
+        "gc",
+        "http",
+        "mmap",
+        "multiprocessing",
+        "pickle",
+        "requests",
+        "shelve",
+        "smtplib",
+        "socket",
+        "sqlite3",
+        "subprocess",
+        "telnetlib",
+        "urllib",
+        "urllib3"
+      ],
+      "forbidden_calls": [
+        "eval",
+        "exec",
+        "compile"
+      ]
+    },
+    "sanity_check": {},
+    "describe_data": {}
+  },
+  "roles": {
+    "root": {
+      "parent": null,
+      "tools": [
+        "describe_data",
+        "journey_metrics",
+        "sql_query",
+        "run_analysis",
+        "sanity_check"
+      ]
+    },
+    "alpha": {
+      "parent": "root",
+      "tools": [
+        "describe_data",
+        "journey_metrics",
+        "run_analysis"
+      ]
+    },
+    "beta": {
+      "parent": "root",
+      "tools": [
+        "describe_data",
+        "sql_query"
+      ]
+    },
+    "gamma": {
+      "parent": "root",
+      "tools": [
+        "run_analysis"
+      ]
+    },
+    "validator": {
+      "parent": "root",
+      "tools": [
+        "sanity_check"
+      ]
+    }
+  },
+  "budget": {
+    "max_calls": 40,
+    "max_calls_per_agent": 14
+  },
+  "partitions": {
+    "tenant_a": {
+      "database": "events_tenant_a.db",
+      "tenant": {
+        "client_id": "tenant_a"
+      }
+    },
+    "tenant_b": {
+      "database": "events_tenant_b.db",
+      "tenant": {
+        "client_id": "tenant_b"
+      }
+    },
+    "tenant_c": {
+      "database": "events_tenant_c.db",
+      "tenant": {
+        "client_id": "tenant_c"
+      }
+    },
+    "tenant_a@w1": {
+      "database": "events_tenant_a.db",
+      "tenant": {
+        "client_id": "tenant_a"
+      },
+      "time_window": {
+        "column": "event_time",
+        "format": "text",
+        "start": "2019-10-01T00:00:00Z",
+        "end": "2019-10-08T00:00:00Z"
+      }
+    },
+    "tenant_a@w2": {
+      "database": "events_tenant_a.db",
+      "tenant": {
+        "client_id": "tenant_a"
+      },
+      "time_window": {
+        "column": "event_time",
+        "format": "text",
+        "start": "2019-10-08T00:00:00Z",
+        "end": "2019-10-15T00:00:00Z"
+      }
+    }
+  }
+}

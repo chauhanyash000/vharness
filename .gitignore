@@ -1,0 +1,9 @@
+.venv/
+.venv312/
+.harness/
+__pycache__/
+vharness/out/
+.env
+/data/*
+!/data/README.md
+.DS_Store

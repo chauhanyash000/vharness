@@ -1,0 +1,7 @@
+{
+  "program_id": null,
+  "cluster": "devnet",
+  "arcium_cluster_offset": 456,
+  "circuit_hash": null,
+  "note": "Not deployed yet. Fill program_id and circuit_hash (build/check_record.hash) after `arcium deploy`, or pass --program to check_onchain.py."
+}

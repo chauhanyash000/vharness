@@ -1,0 +1,4 @@
+# Extra Python packages available to agent-written scripts inside the sandbox container.
+# The sandbox has no network at run time, so add them here and rebuild:  docker compose build sandbox
+# numpy
+# pandas
