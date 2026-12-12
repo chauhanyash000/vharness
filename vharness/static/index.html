@@ -246,7 +246,6 @@
   </div>
 </main>
 
-<script src="config.js"></script>
 <script>
 const COLORS = {alpha:'var(--alpha)', beta:'var(--beta)', gamma:'var(--gamma)', validator:'var(--validator)'};
 const ROLE_SUB = {alpha:'explores patterns & funnels', beta:'writes tenant-scoped SQL', gamma:'runs statistics in a sandbox', validator:'sanity-checks every number'};
@@ -255,10 +254,8 @@ let running=false, runId=null, since=0, timer=null, clock=null, t0=0, lastT=0, c
 
 const $ = id => document.getElementById(id);
 function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
-/* API base comes from config.js (empty = same origin as the backend). Not taken from the URL, so a shared link cannot point the UI at another server. */
-const API_BASE = (window.VH_API_BASE||'').replace(/\/+$/,'');
 async function api(path, body){
-  const r = await fetch(API_BASE+path, body===undefined ? {} : {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body)});
+  const r = await fetch(path, body===undefined ? {} : {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body)});
   const j = await r.json(); if(!r.ok) throw new Error(j.error || r.statusText); return j;
 }
 const day = s => (s||'').slice(0,10);
