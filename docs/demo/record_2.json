@@ -1,0 +1,362 @@
+{
+ "format": "verifiable-harness/1",
+ "receipts": [
+  {
+   "body": {
+    "type": "session",
+    "format": "verifiable-harness/1",
+    "pubkey": "4USLgMgyjyjnCK3rC275heRa2R3FnFMsGqF5p9gzNtLa",
+    "partition": "tenant_a",
+    "window": {
+     "start": "2019-10-25T00:00:00Z",
+     "end": "2019-11-01T00:00:00Z"
+    },
+    "policy": {
+     "name": "brainwave-analyst-v1",
+     "tools": {
+      "journey_metrics": {
+       "event_column": "event_type",
+       "session_column": "user_id",
+       "dimension_column": null,
+       "view_event": "view",
+       "conversion_event": "purchase"
+      },
+      "sql_query": {
+       "datasource": "events",
+       "max_rows": 25,
+       "max_sql_chars": 2000,
+       "sql_blocklist": [
+        "ALTER",
+        "ATTACH",
+        "CALL",
+        "CREATE",
+        "DELETE",
+        "DETACH",
+        "DROP",
+        "EDIT",
+        "EXEC",
+        "FTS3_TOKENIZER",
+        "GRANT",
+        "INSERT",
+        "INTO",
+        "JOIN",
+        "LOAD_EXTENSION",
+        "MERGE",
+        "PRAGMA",
+        "RANDOMBLOB",
+        "READFILE",
+        "REPLACE",
+        "REVOKE",
+        "TRUNCATE",
+        "UNION",
+        "UPDATE",
+        "VACUUM",
+        "WITH",
+        "WRITEFILE",
+        "ZEROBLOB"
+       ],
+       "sensitive_columns": [
+        "user_id",
+        "user_session"
+       ],
+       "max_query_seconds": 90
+      },
+      "run_analysis": {
+       "max_code_bytes": 20000,
+       "timeout_s": 15,
+       "forbidden_modules": [
+        "ctypes",
+        "dbm",
+        "ftplib",
+        "gc",
+        "http",
+        "mmap",
+        "multiprocessing",
+        "pickle",
+        "requests",
+        "shelve",
+        "smtplib",
+        "socket",
+        "sqlite3",
+        "subprocess",
+        "telnetlib",
+        "urllib",
+        "urllib3"
+       ],
+       "forbidden_calls": [
+        "eval",
+        "exec",
+        "compile"
+       ]
+      },
+      "sanity_check": {},
+      "describe_data": {}
+     },
+     "roles": {
+      "root": {
+       "parent": null,
+       "tools": [
+        "describe_data",
+        "journey_metrics",
+        "sql_query",
+        "run_analysis",
+        "sanity_check"
+       ]
+      },
+      "alpha": {
+       "parent": "root",
+       "tools": [
+        "describe_data",
+        "journey_metrics",
+        "run_analysis"
+       ]
+      },
+      "beta": {
+       "parent": "root",
+       "tools": [
+        "describe_data",
+        "sql_query"
+       ]
+      },
+      "gamma": {
+       "parent": "root",
+       "tools": [
+        "run_analysis"
+       ]
+      },
+      "validator": {
+       "parent": "root",
+       "tools": [
+        "sanity_check"
+       ]
+      }
+     },
+     "budget": {
+      "max_calls": 40,
+      "max_calls_per_agent": 14
+     },
+     "partitions": {
+      "tenant_a": {
+       "database": "events_tenant_a.db",
+       "tenant": {
+        "client_id": "tenant_a"
+       }
+      },
+      "tenant_b": {
+       "database": "events_tenant_b.db",
+       "tenant": {
+        "client_id": "tenant_b"
+       }
+      },
+      "tenant_c": {
+       "database": "events_tenant_c.db",
+       "tenant": {
+        "client_id": "tenant_c"
+       }
+      }
+     },
+     "time": {
+      "column": "event_time",
+      "format": "text"
+     },
+     "default_window_days": 7
+    },
+    "policy_hash": "2ca971432e95e2264c3d951a944c3420d246ff4e0aaa12f061a5f4f9c6b7fe18",
+    "measurement": "cfef72c5fcc2d3452368ad5f192ae0b2205e5b9c972385c9a0a0f4247a33bfac",
+    "environment": {
+     "python": "3.12.16",
+     "platform": "macOS-15.8.3-x86_64-i386-64bit"
+    },
+    "attestation": {
+     "type": "none",
+     "note": "software-only harness; signing key held in-process"
+    },
+    "credential": {
+     "name": "datastore",
+     "fingerprint": "9a2d4df2fd19f083"
+    },
+    "seq": 0,
+    "ts": "2026-12-12T16:01:14Z",
+    "prev": "0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "sig": "2FDTKrJ2Ri93b78tmmEAgrTiG9iw8ULboUuFTisrAsaK6D6Eo8B9gBft3nQHALadUvghs1ioBc1qvhzRubMsZuME",
+   "hash": "67eae7c28d796a8823e2dadc18688e2e7da70a9697d5d3747b5d255d6cdaac0d"
+  },
+  {
+   "body": {
+    "type": "call",
+    "agent": "beta",
+    "tool": "describe_data",
+    "args": {},
+    "args_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "decision": "allow",
+    "reason": "ok",
+    "outcome": "ok",
+    "result": {
+     "table": "events",
+     "partition": "tenant_a",
+     "database": "events_tenant_a.db",
+     "time_range_in_scope": {
+      "column": "event_time",
+      "min": "2019-10-25T00:00:00Z",
+      "max": "2019-10-31T23:59:58Z"
+     },
+     "window": {
+      "start": "2019-10-25T00:00:00Z",
+      "end_exclusive": "2019-11-01T00:00:00Z"
+     },
+     "rows_in_scope": 3029678,
+     "profile_sample_rows": 200000,
+     "profile_note": "top_values_in_sample / sample_min / sample_max / null_share_in_sample come from the first 200000 rows in storage order and are NOT representative of all rows. rows_in_scope and time_range_in_scope are exact. Columns with null_share_in_sample > 0 hold missing values: add `WHERE col IS NOT NULL` when ranking or grouping by them, and say so if you report how many were missing.",
+     "columns": {
+      "event_time": {
+       "type": "TEXT",
+       "exact_min": "2019-10-25T00:00:00Z",
+       "exact_max": "2019-10-31T23:59:58Z"
+      },
+      "event_type": {
+       "type": "TEXT",
+       "distinct_in_sample": 3,
+       "top_values_in_sample": [
+        "view",
+        "cart",
+        "purchase"
+       ]
+      },
+      "product_id": {
+       "type": "INTEGER",
+       "distinct_in_sample": 29313,
+       "sample_min": "1000978",
+       "sample_max": "60500001"
+      },
+      "category_id": {
+       "type": "INTEGER",
+       "distinct_in_sample": 550,
+       "sample_min": "2053013552226107603",
+       "sample_max": "2175419595093967522"
+      },
+      "category_code": {
+       "type": "TEXT",
+       "distinct_in_sample": 119,
+       "null_share_in_sample": 0.301,
+       "sample_min": "accessories.bag",
+       "sample_max": "stationery.cartrige"
+      },
+      "brand": {
+       "type": "TEXT",
+       "distinct_in_sample": 1821,
+       "null_share_in_sample": 0.149,
+       "sample_min": "a-case",
+       "sample_max": "zyxel"
+      },
+      "price": {
+       "type": "REAL",
+       "distinct_in_sample": 10126,
+       "sample_min": "0.0",
+       "sample_max": "2574.07"
+      },
+      "user_id": {
+       "type": "INTEGER",
+       "sensitive": true,
+       "note": "identifier: only COUNT(DISTINCT user_id) is allowed"
+      },
+      "user_session": {
+       "type": "TEXT",
+       "sensitive": true,
+       "note": "identifier: only COUNT(DISTINCT user_session) is allowed"
+      },
+      "client_id": {
+       "type": "TEXT",
+       "distinct_in_sample": 1,
+       "top_values_in_sample": [
+        "tenant_a"
+       ]
+      }
+     },
+     "tenant_columns_are_injected": [
+      "client_id"
+     ],
+     "note": "Do not filter on tenant columns or the time window; they are applied automatically."
+    },
+    "result_hash": "fb0cd643d95f89f17d7285474119b2875ad11508ebfaded4e0f41ff26edea088",
+    "seq": 1,
+    "ts": "2026-12-12T16:01:30Z",
+    "prev": "67eae7c28d796a8823e2dadc18688e2e7da70a9697d5d3747b5d255d6cdaac0d"
+   },
+   "sig": "57qjqW3VjTzcXGmMKA1M5V1tAJBN25utEgoDhH9Krfr7hsZFUCwrF5QVcq7UuTCvAoCrmnNNaJSJu3tQGWcVmkHN",
+   "hash": "3eb47be11513f5630565848db0ac8bbe5276898ffbcec81a11a44c77084fd865"
+  },
+  {
+   "body": {
+    "type": "call",
+    "agent": "beta",
+    "tool": "sql_query",
+    "args": {
+     "label": "top5_brands_by_purchases",
+     "sql": "SELECT brand, COUNT(*) AS purchase_count FROM events WHERE event_type = 'purchase' AND brand IS NOT NULL GROUP BY brand ORDER BY purchase_count DESC LIMIT 5"
+    },
+    "args_hash": "b2db08fc06e73bad21e6470849d59eb7d9ddc85118b49e08ff0c40b995d010e8",
+    "decision": "allow",
+    "reason": "ok",
+    "outcome": "ok",
+    "result": {
+     "final_sql": "SELECT brand, COUNT(*) AS purchase_count FROM (SELECT * FROM events WHERE \"event_time\" >= '2019-10-25T00:00:00Z' AND \"event_time\" < '2019-11-01T00:00:00Z') AS events WHERE event_type = 'purchase' AND brand IS NOT NULL GROUP BY brand ORDER BY purchase_count DESC LIMIT 5",
+     "partition": "tenant_a",
+     "database": "events_tenant_a.db",
+     "columns": [
+      "brand",
+      "purchase_count"
+     ],
+     "rows": [
+      [
+       "samsung",
+       12062
+      ],
+      [
+       "apple",
+       9691
+      ],
+      [
+       "xiaomi",
+       3948
+      ],
+      [
+       "huawei",
+       1695
+      ],
+      [
+       "oppo",
+       941
+      ]
+     ],
+     "row_count": 5,
+     "truncated": false,
+     "csv": {
+      "name": "beta_top5_brands_by_purchases.csv",
+      "bytes": 85,
+      "sha256": "df55c7e40036865688d95fd80893219e32b492cd6edecb842fc36ee0f5a48ceb"
+     }
+    },
+    "result_hash": "6b42be171aa712122ada3524240401ea0e7e01112c2c1aaf023001d38dce55ef",
+    "seq": 2,
+    "ts": "2026-12-12T16:01:33Z",
+    "prev": "3eb47be11513f5630565848db0ac8bbe5276898ffbcec81a11a44c77084fd865"
+   },
+   "sig": "zDGMUYQmdqTvqgNQEKbu2Gb6L51ipQAmZ48XDhbCqZzKFbysDMVJGUomft2VYczDWXVg4K8d4i6B7Gsy6QURC2k",
+   "hash": "b20b992cbb17ddc1eb52c2e234a9f8761953e8826b5cf692d1aa39957efa1253"
+  },
+  {
+   "body": {
+    "type": "seal",
+    "calls": 2,
+    "head": "b20b992cbb17ddc1eb52c2e234a9f8761953e8826b5cf692d1aa39957efa1253",
+    "seq": 3,
+    "ts": "2026-12-12T16:01:56Z",
+    "prev": "b20b992cbb17ddc1eb52c2e234a9f8761953e8826b5cf692d1aa39957efa1253"
+   },
+   "sig": "39LhCa3DvV9PQoLyoj8mT2p7obaQeKk2CQTxqLxVGXBhtsArjrAXmffvUnq2p4TWE7ByEcAkAiLgSx38cMXZq8Um",
+   "hash": "ce158aabff7907d7b6a8d017562dbc1e646a836fbbf6fe6710056bf8934f3c26"
+  }
+ ],
+ "anchor": null
+}

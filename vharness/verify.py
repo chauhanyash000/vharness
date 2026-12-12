@@ -158,12 +158,13 @@ def _verify(record: Dict[str, Any], pinned_policy: Dict[str, Any] = None, src_di
         else:
             fail("record was produced under a DIFFERENT policy than the one you pinned")
     try:
-        policy = Policy(head["policy"], head.get("partition"))
+        policy = Policy(head["policy"], head.get("partition"), head.get("window"))
     except ValueError as e:
         fail("session partition invalid: %s" % e)
         return False, F, counts
     if policy.partition is not None:
-        ok("session is bound to partition %r (signed in the header)" % policy.partition)
+        ok("session is bound to partition %r%s (signed in the header)" % (
+            policy.partition, (", window %s to %s" % (policy.window["start"], policy.window["end"])) if policy.window else ""))
     if expected_partition != "any":
         if policy.partition == expected_partition:
             ok("record is for the partition you expected (%r)" % expected_partition)

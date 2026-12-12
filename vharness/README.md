@@ -23,13 +23,16 @@ For `--anchor`, fund the printed harness address with devnet SOL at https://fauc
 ## Web app
 
 ```bash
-cd vharness
-cp .env.example .env                  # then put your keys in .env
-../.venv/bin/python run_web.py        # open http://127.0.0.1:8000
-# http://127.0.0.1:8000/?autorun=1&rogue=1 starts a run on load with tempting tools
+./launch.sh          # from the project folder: starts everything and opens http://127.0.0.1:8000
 ```
 
-Without keys the app runs scripted demo agents. With `SCALEDOWN_API_KEY` the agents are model-driven.
+It needs your keys in `.env` (ScaleDown, and optionally a Bedrock writer model: `AWS_BEARER_TOKEN_BEDROCK` + `BEDROCK_MODEL_ID`) (project root or `vharness/`; `ScaleDown API key = <key>` is accepted as-is) and the prepared data in
+`data/prepared/` (see `data/README.md`). Startup takes up to a minute, because the harness checks that each partition file holds
+only its own tenant. Without a ScaleDown key the app runs scripted demo agents that only understand the built-in demo schema.
+
+In the page: type any question, pick a **partition** and a date range (or leave the default), and watch each agent's calls go through the harness. Then use the checker panel to
+verify the record and try the forgery buttons. Typical timings on the 42M-row data: a simple question 20 to 60 seconds, a statistics question
+over two minutes (the model writing a script takes about 40 s).
 
 ### How the models are used
 
@@ -215,3 +218,26 @@ with the chain, the policy differs from one you pin with `--policy`, or the on-c
 - **Anchoring is untested on chain.** The transaction deserialises and passes signature verification on devnet
   (`simulateTransaction` returns only `InvalidAccountForFee`, because the key is unfunded), and `fetch_anchor` parses a
   real devnet memo transaction correctly. A confirmed send needs a funded key.
+
+
+## Query scope and the date window
+
+Every session is bound to **one partition and one date window**, and both are signed into the record.
+
+- **No dates chosen: the latest 7 days of data.** The harness computes this from each partition's data range (for the October 2019 data that
+  is 2019-10-25 to 2019-10-31). This is the default because it makes queries several times faster and keeps the scope explicit.
+- **Dates chosen in the page:** that exact range (UTC, both days included). The harness validates it, and a partition may also carry its
+  own permitted window in `policy.json` that a request cannot exceed.
+- The page's **Querying scope** panel shows the partition, the window, whether it is the default or custom, the data that exists, and the
+  rows in scope once the first query has run. The answer ends with a `Scope:` line stating the same.
+- The checker rebuilds the window from the signed header, so a query outside the window is rejected.
+
+## Models
+
+| Role | Model | Configured by |
+|---|---|---|
+| Router, tool choice, compression, summary | ScaleDown | `ScaleDown API Key` in `.env` |
+| Writes the SQL and the Python scripts | Amazon Bedrock (Converse API, bearer-token auth) | `AWS_BEARER_TOKEN_BEDROCK`, `BEDROCK_MODEL_ID`, optional `AWS_REGION` (default `us-east-1`) |
+
+With a writer model set, ScaleDown's toolcall model only chooses which tool to call and Bedrock writes the arguments. That removes the roughly
+40 second wait for ScaleDown to write a script. Without one, the toolcall model writes them itself.

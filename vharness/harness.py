@@ -72,6 +72,7 @@ class Harness:
         self._allowed_by = {}
         self._append({
             "type": "session", "format": FORMAT, "pubkey": self.pubkey, "partition": policy.partition,
+            "window": policy.requested_window,
             "policy": policy.doc, "policy_hash": policy.hash, "measurement": measure(),
             "environment": {"python": sys.version.split()[0], "platform": platform.platform()},
             # Honest label: nothing here is hardware- or MPC-attested yet. See README "Trust model".
@@ -135,7 +136,8 @@ class Harness:
         """JSON-normalise and redact the credential if a tool ever echoed it. Works on parsed values, never on JSON text."""
         def walk(x):
             if isinstance(x, str):
-                return x.replace(self._token, "[REDACTED]") if self._token and self._token in x else x
+                # A token under 8 characters would shred ordinary text; real credentials here are 32 hex characters.
+                return x.replace(self._token, "[REDACTED]") if len(self._token) >= 8 and self._token in x else x
             if isinstance(x, dict):
                 return {walk(str(k)): walk(v) for k, v in x.items()}
             if isinstance(x, (list, tuple)):

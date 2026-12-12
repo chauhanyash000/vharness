@@ -3,590 +3,438 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>vharness · verifiable product-analytics agents</title>
+<title>vharness · verifiable analytics agents</title>
 <style>
-  :root { --bg:#0f1419; --card:#171d25; --line:#263040; --txt:#e6edf3; --mut:#8b98a8; --ok:#3fb950; --bad:#f85149;
-          --warn:#d29922; --acc:#58a6ff; --alpha:#a371f7; --beta:#58a6ff; --gamma:#3fb9a0; --validator:#d29922;
-          --okbg:#12341c; --badbg:#3d1418; --warnbg:#3a2c0b; }
+  :root {
+    color-scheme: light;
+    --black:#111111; --ink:#111111; --white:#ffffff; --paper:#faf8f2;
+    --gold:#d4a82a; --gold-d:#7a5800; --gold-l:#fff6d6; --gold-m:#f0d98a;
+    --red:#c8102e; --red-d:#a30d25; --red-l:#fdeef0;
+    --text:#111111; --muted:#5f5a4d; --faint:#7d776a; --line:#e6e1d2; --line2:#cfc8b2; --surface:#ffffff; --surface2:#fbf9f3;
+    /* agent roles: gold, black, bronze, grey. Red is NOT used for roles: red always means refused / failed. */
+    --alpha:#d4a82a; --beta:#111111; --gamma:#7a5800; --validator:#6e6a5e;
+    --radius:14px;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.45 -apple-system,Segoe UI,Roboto,sans-serif; }
-  header { padding:18px 28px; border-bottom:1px solid var(--line); }
-  header h1 { margin:0; font-size:18px; }
-  header p { margin:4px 0 0; color:var(--mut); max-width:980px; }
-  main { max-width:1240px; margin:0 auto; padding:20px 28px 60px; display:grid; gap:16px; }
-  .row { display:grid; gap:16px; grid-template-columns:1fr 1fr; }
-  @media (max-width:980px){ .row{grid-template-columns:1fr;} }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; min-width:0; }
-  .card h2 { margin:0 0 10px; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mut); }
-  textarea { width:100%; background:#0d1117; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; resize:vertical; min-height:64px; }
-  button { background:#21262d; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 12px; font:inherit; cursor:pointer; }
-  button:hover:not(:disabled) { border-color:var(--acc); }
-  button:disabled { opacity:.5; cursor:default; }
-  button.primary { background:#1f6feb; border-color:#1f6feb; font-weight:600; }
-  .presets { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
-  .presets button { font-size:12px; padding:4px 9px; color:var(--mut); }
-  label.tog { display:flex; gap:8px; align-items:center; margin:8px 0 12px; cursor:pointer; }
-  .kv { display:grid; grid-template-columns:110px 1fr; gap:4px 10px; font-size:13px; }
-  .kv span:nth-child(odd) { color:var(--mut); }
-  .mono { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; word-break:break-all; }
-  .tree { display:grid; gap:10px; }
-  .router { text-align:center; padding:8px; border:1px dashed var(--line); border-radius:8px; color:var(--mut); }
-  .roles { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
-  @media (max-width:980px){ .roles{grid-template-columns:repeat(2,1fr);} }
-  .role { border:1px solid var(--line); border-top:3px solid var(--c); border-radius:8px; padding:10px; transition:box-shadow .2s, background .2s; }
-  .role.active { box-shadow:0 0 0 2px var(--c); background:#1b232d; }
-  .role h3 { margin:0 0 6px; font-size:14px; color:var(--c); text-transform:capitalize; }
-  .chips { display:flex; gap:5px; flex-wrap:wrap; min-height:24px; }
-  .chip { font:11px ui-monospace,Menlo,monospace; background:#0d1117; border:1px solid var(--line); border-radius:999px; padding:2px 8px; color:var(--mut); }
-  .cnt { margin-top:8px; font-size:12px; color:var(--mut); }
-  .cnt b.ok { color:var(--ok); } .cnt b.bad { color:var(--bad); }
-  .feed { max-height:520px; overflow:auto; display:grid; gap:6px; align-content:start; }
-  .stage { margin-top:8px; font-weight:600; color:var(--acc); }
-  .note { color:var(--warn); font-style:italic; padding-left:8px; border-left:2px solid var(--warn); }
-  .call { background:#0d1117; border:1px solid var(--line); border-left:4px solid var(--c); border-radius:8px; padding:8px 10px; cursor:pointer; transition:box-shadow .3s; }
-  .call.flash { box-shadow:0 0 0 2px var(--acc); }
+  html { scroll-behavior:smooth; }
+  body { margin:0; color:var(--text); background:var(--paper); font:14px/1.5 Inter,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-font-smoothing:antialiased; min-height:100vh; }
+  .mono { font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-size:12px; }
+  .muted { color:var(--muted); } .faint { color:var(--faint); }
+
+  /* top bar: black with a gold rule */
+  header { position:sticky; top:0; z-index:20; background:var(--black); border-bottom:3px solid var(--gold); }
+  .bar { max-width:1480px; margin:0 auto; padding:12px 24px; display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+  .logo { display:flex; align-items:center; gap:11px; font-weight:800; letter-spacing:.3px; color:var(--white); font-size:16px; }
+  .logo i { width:32px; height:32px; border-radius:9px; background:var(--gold); color:var(--black); display:grid; place-items:center; font-style:normal; font-size:17px; }
+  .logo small { display:block; font-weight:500; font-size:11px; color:#b9b39f; letter-spacing:.2px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin-left:auto; }
+  .chip { display:inline-flex; align-items:center; gap:7px; padding:5px 12px; border-radius:999px; background:#1d1d1d; border:1px solid #3a3a3a; font-size:12px; color:#b9b39f; }
+  .chip b { color:var(--white); font-weight:600; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#666; } .dot.on { background:var(--gold); box-shadow:0 0 8px var(--gold); } .dot.off { background:var(--red); }
+
+  /* layout */
+  main { max-width:1480px; margin:0 auto; padding:24px 24px 80px; display:grid; grid-template-columns:400px 1fr; gap:22px; align-items:start; }
+  @media (max-width:1100px){ main { grid-template-columns:1fr; } }
+  .rail { position:sticky; top:84px; display:grid; gap:16px; }
+  @media (max-width:1100px){ .rail { position:static; } }
+  .stack { display:grid; gap:18px; min-width:0; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:18px; box-shadow:0 1px 2px rgba(17,17,17,.04), 0 10px 28px -14px rgba(17,17,17,.18); }
+  .card h2 { margin:0 0 12px; font-size:11px; font-weight:800; letter-spacing:.13em; text-transform:uppercase; color:var(--black); display:flex; align-items:center; gap:9px; }
+  .card h2 .n { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:6px; background:var(--gold); color:var(--black); font-size:11px; font-weight:800; }
+  .split { display:grid; grid-template-columns:1.25fr 1fr; gap:18px; } @media (max-width:1250px){ .split { grid-template-columns:1fr; } }
+
+  /* form */
+  textarea, select, input[type=date] { width:100%; background:var(--white); color:var(--text); border:1.5px solid var(--line2); border-radius:10px; padding:10px 12px; font:inherit; outline:none; transition:border-color .15s, box-shadow .15s; }
+  textarea { resize:vertical; min-height:92px; }
+  textarea::placeholder { color:var(--faint); }
+  textarea:focus, select:focus, input:focus { border-color:var(--black); box-shadow:0 0 0 3px rgba(212,168,42,.4); }
+  label.f { display:block; font-size:12px; color:var(--muted); margin:12px 0 5px; font-weight:700; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .presets { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  button { font:inherit; font-weight:600; color:var(--black); background:var(--white); border:1.5px solid var(--black); border-radius:10px; padding:7px 13px; cursor:pointer; transition:all .15s; }
+  button:hover:not(:disabled) { background:var(--gold-l); border-color:var(--black); transform:translateY(-1px); }
+  button:disabled { opacity:.38; cursor:default; }
+  .pill { font-size:12px; font-weight:600; padding:5px 11px; border-radius:999px; background:var(--white); color:var(--muted); border:1.5px solid var(--line2); }
+  .pill:hover:not(:disabled) { color:var(--black); border-color:var(--black); }
+  .pill.on { background:var(--black); border-color:var(--black); color:var(--gold); }
+  .run { width:100%; margin-top:16px; padding:13px; font-weight:800; font-size:14px; letter-spacing:.3px; border:1.5px solid var(--black); color:var(--black); background:var(--gold); box-shadow:0 6px 0 -2px var(--black); }
+  .run:hover:not(:disabled) { background:#e3b93c; transform:translateY(-1px); }
+  .run:disabled { background:#e9e5d6; border-color:var(--line2); box-shadow:none; color:var(--faint); opacity:1; }
+  .tog { display:flex; gap:10px; align-items:flex-start; margin-top:14px; font-size:12.5px; color:var(--muted); cursor:pointer; }
+  .tog input { margin-top:3px; accent-color:var(--red); }
+  .tog b { color:var(--black); }
+
+  /* querying info */
+  .scope { background:var(--gold-l); border-color:var(--gold-m); border-left:5px solid var(--gold); }
+  .scope .big { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin:2px 0 4px; }
+  .scope .big .v { font-size:17px; font-weight:800; color:var(--black); }
+  .tag { font-size:10.5px; font-weight:800; padding:3px 9px; border-radius:6px; letter-spacing:.06em; }
+  .tag.default { background:var(--gold); color:var(--black); } .tag.custom { background:var(--black); color:var(--gold); }
+  .note { font-size:12.5px; color:var(--muted); background:var(--white); border:1px solid var(--gold-m); border-radius:10px; padding:10px 12px; margin-top:12px; }
+  .note b { color:var(--black); }
+  .kv { display:grid; grid-template-columns:100px 1fr; gap:5px 10px; font-size:12.5px; margin-top:12px; } .kv span:nth-child(odd){ color:var(--muted); }
+  .warn { color:var(--red-d); font-weight:600; }
+
+  /* stage tracker */
+  .stages { display:flex; gap:6px; flex-wrap:wrap; }
+  .stage { flex:1; min-width:96px; padding:9px 10px; border-radius:10px; background:var(--surface2); border:1.5px solid var(--line); font-size:12px; font-weight:600; color:var(--faint); text-align:center; position:relative; overflow:hidden; }
+  .stage.active { color:var(--black); border-color:var(--black); background:var(--gold); }
+  .stage.active::after { content:""; position:absolute; left:0; right:0; bottom:0; height:3px; background:linear-gradient(90deg,transparent,var(--black),transparent); animation:slide 1.2s linear infinite; }
+  .stage.done { color:var(--white); border-color:var(--black); background:var(--black); } .stage.done::before { content:"✓ "; color:var(--gold); }
+  .stage.skip { opacity:.45; border-style:dashed; }
+  @keyframes slide { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+  .elapsed { margin-left:auto; font-size:12px; color:var(--muted); font-weight:600; letter-spacing:0; text-transform:none; }
+
+  /* hierarchy */
+  .tree { display:grid; gap:12px; }
+  .router { text-align:center; padding:10px; border:1.5px dashed var(--line2); border-radius:10px; color:var(--muted); font-size:12.5px; background:var(--surface2); }
+  .router b { color:var(--black); }
+  .roles { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; } @media (max-width:1250px){ .roles { grid-template-columns:repeat(2,1fr); } }
+  .role { background:var(--white); border:1px solid var(--line); border-top:5px solid var(--c); border-radius:12px; padding:12px; transition:all .2s; }
+  .role.active { box-shadow:0 0 0 2px var(--gold), 0 12px 26px -10px rgba(17,17,17,.4); transform:translateY(-2px); background:var(--gold-l); }
+  .role h3 { margin:0 0 3px; font-size:14px; color:var(--black); text-transform:capitalize; display:flex; justify-content:space-between; align-items:center; }
+  .role .sub { font-size:11px; color:var(--muted); margin-bottom:8px; min-height:15px; }
+  .chipsT { display:flex; gap:5px; flex-wrap:wrap; min-height:22px; }
+  .tchip { font:11px ui-monospace,Menlo,monospace; background:var(--surface2); border:1px solid var(--line2); border-radius:6px; padding:2px 7px; color:var(--black); }
+  .cnt { margin-top:10px; display:flex; gap:12px; font-size:12px; color:var(--muted); }
+  .cnt b { font-size:15px; } .cnt .ok b { color:var(--black); } .cnt .bad b { color:var(--red); }
+
+  /* feed */
+  .feed { max-height:560px; overflow:auto; display:grid; gap:8px; align-content:start; padding-right:4px; }
+  .feed::-webkit-scrollbar { width:8px; } .feed::-webkit-scrollbar-thumb { background:var(--gold-m); border-radius:8px; }
+  .empty { color:var(--faint); padding:26px 8px; text-align:center; }
+  .sect { font-size:12px; font-weight:800; color:var(--black); letter-spacing:.05em; margin-top:6px; display:flex; gap:8px; align-items:center; text-transform:uppercase; }
+  .sect::before { content:""; width:8px; height:8px; background:var(--gold); border-radius:2px; transform:rotate(45deg); }
+  .sect::after { content:""; flex:1; height:1px; background:var(--line); }
+  .info { font-size:12px; color:var(--muted); background:var(--surface2); border:1px solid var(--line); border-radius:8px; padding:6px 10px; }
+  .simnote { font-size:12.5px; color:var(--red-d); background:var(--red-l); border-left:4px solid var(--red); border-radius:0 8px 8px 0; padding:8px 11px; }
+  .call { background:var(--white); border:1px solid var(--line); border-left:5px solid var(--c); border-radius:10px; padding:9px 12px; cursor:pointer; transition:background .15s, box-shadow .15s; }
+  .call:hover { background:var(--surface2); box-shadow:0 4px 14px -8px rgba(17,17,17,.4); }
   .call .top { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  .pill { font-size:11px; border-radius:999px; padding:1px 8px; border:1px solid var(--c); color:var(--c); text-transform:capitalize; }
-  .badge { font-size:11px; font-weight:700; border-radius:4px; padding:1px 6px; }
-  .b-allowed { background:var(--okbg); color:var(--ok); } .b-blocked { background:var(--badbg); color:var(--bad); }
-  .b-runtime_blocked { background:var(--warnbg); color:var(--warn); } .b-error { background:var(--warnbg); color:var(--warn); }
-  .call .lbl { color:var(--mut); font-size:12px; } .call .why { font:12px ui-monospace,Menlo,monospace; color:var(--bad); }
-  .call .why.okk { color:var(--mut); }
-  .call .plain { font-size:12px; color:var(--txt); margin-top:2px; }
-  .detail { display:none; margin-top:6px; font:12px ui-monospace,Menlo,monospace; color:var(--mut); white-space:pre-wrap; word-break:break-all; }
+  .call .who { font-size:11px; font-weight:800; color:var(--black); text-transform:uppercase; letter-spacing:.06em; }
+  .call .tool { font:700 13px ui-monospace,Menlo,monospace; }
+  .badge { font-size:10.5px; font-weight:800; letter-spacing:.06em; border-radius:6px; padding:2px 8px; text-transform:uppercase; }
+  .b-allowed { background:var(--black); color:var(--gold); }
+  .b-blocked { background:var(--red); color:var(--white); }
+  .b-runtime_blocked,.b-error { background:var(--gold); color:var(--black); }
+  .call .why { font:12px ui-monospace,Menlo,monospace; color:var(--red-d); font-weight:600; } .call .why.okk { color:var(--faint); }
+  .call .lbl { color:var(--muted); font-size:11.5px; margin-top:3px; }
+  .detail { display:none; margin-top:8px; padding:9px 10px; background:var(--surface2); border:1px dashed var(--line2); border-radius:8px; font:11.5px ui-monospace,Menlo,monospace; color:var(--ink); white-space:pre-wrap; word-break:break-word; }
   .call.open .detail { display:block; }
-  .answer { font-size:15px; }
-  .btns { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
-  .tamper { display:grid; gap:6px; margin-top:6px; }
-  .trow { border:1px solid var(--line); border-radius:8px; padding:7px 10px; font-size:13px; }
-  .verdict { display:inline-block; font-weight:700; padding:2px 10px; border-radius:6px; margin:6px 0; }
-  .v-ok { background:var(--okbg); color:var(--ok); } .v-bad { background:var(--badbg); color:var(--bad); }
-  small, .muted { color:var(--mut); }
-  a { color:var(--acc); }
 
-  /* ── live progress ─────────────────────────────────────────────── */
-  .prog-top { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:baseline; margin-bottom:12px; }
-  .now { font-size:14px; min-height:20px; }
-  .now b { color:var(--acc); }
-  .elapsed { color:var(--mut); font:12px ui-monospace,Menlo,monospace; }
-  .stepper { display:grid; grid-template-columns:repeat(7,1fr); gap:0; margin-bottom:14px; }
-  @media (max-width:760px){ .stepper{grid-template-columns:repeat(4,1fr); row-gap:12px;} }
-  .step { position:relative; text-align:center; padding:0 4px; }
-  .step::before { content:""; position:absolute; top:15px; left:-50%; width:100%; height:2px; background:var(--line); z-index:0; }
-  .step:first-child::before { display:none; }
-  .step.done::before, .step.warn::before, .step.running::before, .step.fail::before { background:var(--sc); }
-  .dot { position:relative; z-index:1; width:32px; height:32px; margin:0 auto 6px; border-radius:50%; background:var(--card);
-         border:2px solid var(--sc, var(--line)); display:grid; place-items:center; font-weight:700; color:var(--sc, var(--mut)); }
-  .step.pending { --sc:#3b4656; } .step.running { --sc:var(--acc); } .step.done { --sc:var(--ok); }
-  .step.warn { --sc:var(--warn); } .step.fail { --sc:var(--bad); } .step.skipped { --sc:#3b4656; opacity:.55; }
-  .step.skipped .dot { border-style:dashed; }
-  .step.running .dot { box-shadow:0 0 0 0 rgba(88,166,255,.6); animation:pulse 1.4s infinite; }
-  .step.done .dot, .step.warn .dot, .step.fail .dot { background:var(--sc); color:#0f1419; }
-  .step .nm { font-weight:600; font-size:13px; text-transform:capitalize; }
-  .step .sub { font-size:11px; color:var(--mut); min-height:15px; }
-  @keyframes pulse { 70% { box-shadow:0 0 0 9px rgba(88,166,255,0); } 100% { box-shadow:0 0 0 0 rgba(88,166,255,0); } }
-  .spin { width:14px; height:14px; border-radius:50%; border:2px solid currentColor; border-right-color:transparent; animation:rot .8s linear infinite; display:inline-block; }
-  @keyframes rot { to { transform:rotate(360deg); } }
-  .tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
-  @media (max-width:760px){ .tiles{grid-template-columns:repeat(2,1fr);} }
-  .tile { background:#0d1117; border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
-  .tile .n { font-size:22px; font-weight:700; color:var(--c); }
-  .tile .n.bump { animation:bump .35s; }
-  .tile .l { font-size:12px; color:var(--mut); }
-  @keyframes bump { 40% { transform:scale(1.25); } }
+  /* answer */
+  .answer { font-size:15px; line-height:1.65; white-space:pre-wrap; color:var(--black); }
+  .answer .scopeline { display:block; margin-top:12px; padding:9px 12px; border-left:4px solid var(--gold); background:var(--gold-l); border-radius:0 8px 8px 0; font-size:12.5px; color:var(--gold-d); font-weight:600; }
+  .vbadge { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:800; padding:4px 11px; border-radius:999px; margin-top:12px; letter-spacing:.03em; }
+  .vb-pass { background:var(--black); color:var(--gold); } .vb-warn,.vb-skipped { background:var(--gold); color:var(--black); } .vb-fail { background:var(--red); color:var(--white); }
+  .meta { font-size:12px; color:var(--muted); margin-top:8px; }
 
-  /* ── checklist ─────────────────────────────────────────────────── */
-  .banner { display:flex; gap:12px; align-items:center; padding:12px; border-radius:8px; border:1px solid var(--c); background:var(--bg2); margin-bottom:10px; }
-  .banner.pass { --c:var(--ok); --bg2:var(--okbg); } .banner.warn { --c:var(--warn); --bg2:var(--warnbg); }
-  .banner.fail { --c:var(--bad); --bg2:var(--badbg); } .banner.wait { --c:var(--line); --bg2:#0d1117; }
-  .banner .big { font-size:16px; font-weight:700; color:var(--c); }
-  .banner .ic { width:30px; height:30px; border-radius:50%; background:var(--c); color:#0f1419; display:grid; place-items:center; font-weight:800; flex:none; }
-  .bar { display:flex; height:8px; border-radius:4px; overflow:hidden; background:#0d1117; margin:0 0 12px; }
-  .bar i { display:block; transition:width .25s; } .bar .p { background:var(--ok); } .bar .w { background:var(--warn); } .bar .f { background:var(--bad); }
-  .grp { margin-top:12px; }
-  .grp h3 { font-size:13px; margin:0 0 6px; color:var(--txt); display:flex; justify-content:space-between; gap:8px; }
-  .grp h3 span { color:var(--mut); font-weight:400; }
-  .ci { border:1px solid var(--line); border-left:4px solid var(--sc); border-radius:8px; margin-bottom:6px; background:#0d1117; --sc:var(--line); }
-  .ci[data-st=pass] { --sc:var(--ok); } .ci[data-st=warn] { --sc:var(--warn); } .ci[data-st=fail] { --sc:var(--bad); } .ci[data-st=wait] { --sc:var(--acc); }
-  .ci-h { display:flex; gap:10px; padding:8px 10px; cursor:pointer; align-items:flex-start; }
-  .ci .ic { width:20px; height:20px; border-radius:50%; flex:none; margin-top:1px; display:grid; place-items:center; font-size:12px; font-weight:800; color:var(--sc); border:2px solid var(--sc); }
-  .ci[data-st=pass] .ic, .ci[data-st=warn] .ic, .ci[data-st=fail] .ic { background:var(--sc); color:#0f1419; }
-  .ci-t { flex:1; min-width:0; } .ci-t b { font-weight:600; } .ci-d { font-size:12px; color:var(--mut); }
-  .chev { color:var(--mut); font-size:11px; transition:transform .15s; margin-top:3px; }
-  .ci.open .chev { transform:rotate(90deg); }
-  .ev { display:none; margin:0; padding:0 10px 9px 40px; list-style:none; }
-  .ci.open .ev { display:block; }
-  .ev li { font:12px ui-monospace,Menlo,monospace; color:var(--mut); padding:2px 0; word-break:break-word; }
-  .ev li::before { content:"evidence · "; color:#5b6878; }
-  a.rc { color:var(--acc); cursor:pointer; text-decoration:underline dotted; }
-
-  /* ── problems ──────────────────────────────────────────────────── */
-  .tabs { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
-  .tabs button { font-size:12px; padding:3px 10px; }
-  .tabs button.on { border-color:var(--acc); color:var(--acc); }
-  .plist { display:grid; gap:8px; max-height:620px; overflow:auto; align-content:start; }
-  .pb { border:1px solid var(--line); border-left:4px solid var(--sc); border-radius:8px; padding:9px 11px; background:#0d1117; }
-  .pb.attention { --sc:var(--warn); } .pb.addressed { --sc:var(--ok); } .pb.advisory { --sc:#5b6878; }
-  .pb .t { font-weight:600; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  .tag { font-size:11px; border:1px solid var(--line); border-radius:999px; padding:0 8px; color:var(--mut); font-weight:400; }
-  .tag.st { border-color:var(--sc); color:var(--sc); }
-  .pb dl { margin:6px 0 0; display:grid; grid-template-columns:92px 1fr; gap:3px 8px; font-size:12px; }
-  .pb dt { color:var(--mut); } .pb dd { margin:0; word-break:break-word; }
-  .pb dd.m { font:12px ui-monospace,Menlo,monospace; color:var(--mut); }
-  .empty { color:var(--mut); padding:10px; border:1px dashed var(--line); border-radius:8px; }
-  @media (prefers-reduced-motion:reduce){ .step.running .dot, .spin, .tile .n.bump { animation:none; } }
+  /* verify */
+  .verdict { display:inline-block; font-weight:800; letter-spacing:.06em; padding:6px 15px; border-radius:10px; font-size:13px; }
+  .v-ok { background:var(--black); color:var(--gold); } .v-bad { background:var(--red); color:var(--white); }
+  .find { display:flex; gap:10px; font-size:12.5px; padding:6px 0; border-bottom:1px solid var(--line); } .find .l { width:40px; font-weight:800; flex:none; font-size:11px; padding-top:1px; letter-spacing:.04em; }
+  .l.PASS{color:var(--gold-d);} .l.FAIL{color:var(--red);} .l.WARN{color:var(--black); background:var(--gold); border-radius:4px; text-align:center; height:17px; padding:1px 0;}
+  .btns { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
+  .subh { margin:18px 0 4px; font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--red-d); }
+  .trow { border:1px solid var(--line); border-left:4px solid var(--black); border-radius:8px; padding:8px 11px; font-size:12.5px; margin-top:6px; background:var(--surface2); }
+  .trow b.rej { color:var(--black); background:var(--gold); padding:1px 7px; border-radius:5px; } .trow b.acc { color:var(--white); background:var(--red); padding:1px 7px; border-radius:5px; }
+  a { color:var(--gold-d); font-weight:600; }
 </style>
 </head>
 <body>
 <header>
-  <h1>vharness · verifiable product-analytics agents</h1>
-  <p>A hierarchy of analytics agents (Alpha, Beta, Gamma, Validator) can only act through a harness that checks every call against the manifest for that agent, signs a receipt for every call and every refusal, and seals the log. A separate checker then re-derives whether anyone went outside their authority.</p>
+  <div class="bar">
+    <div class="logo"><i>◈</i><div>vharness<small>verifiable analytics agents</small></div></div>
+    <div class="chips">
+      <span class="chip"><span class="dot" id="d-ag"></span>Agents <b id="c-ag">–</b></span>
+      <span class="chip"><span class="dot" id="d-wr"></span>Writer <b id="c-wr">–</b></span>
+      <span class="chip"><span class="dot on"></span>Data <b id="c-dt">–</b></span>
+      <span class="chip"><span class="dot on"></span>Sandbox <b id="c-sb">–</b></span>
+    </div>
+  </div>
 </header>
+
 <main>
-  <div class="row">
+  <!-- LEFT RAIL -->
+  <aside class="rail">
     <section class="card">
-      <h2>1 · Ask a question</h2>
-      <textarea id="q">Which five brands have the most purchases, and what share of all purchases do they account for?</textarea>
+      <h2><span class="n">1</span>Ask</h2>
+      <textarea id="q" placeholder="Ask anything about your data in plain English…" aria-label="Your question"></textarea>
+      <div class="faint" style="font-size:12px;margin-top:6px">Press <span class="mono">Ctrl</span>/<span class="mono">⌘</span> + <span class="mono">Enter</span> to run. The agents work only inside the scope chosen below.</div>
+    </section>
+
+    <section class="card scope">
+      <h2><span class="n">2</span>Querying scope</h2>
+      <label class="f" style="margin-top:0">Partition (tenant)</label>
+      <select id="part"></select>
+
+      <label class="f">Date range <span class="faint">(UTC, inclusive)</span></label>
+      <div class="row2"><input type="date" id="dfrom"><input type="date" id="dto"></div>
       <div class="presets">
-        <button data-q="How many events of each type are there, and what share of them are purchases?">event mix</button>
-        <button data-q="Which five brands have the most purchases, and what share of all purchases do they account for?">top brands</button>
-        <button data-q="Is the purchase rate (purchases per view) significantly different between samsung and apple?">statistical test</button>
-        <button data-q="Give me an overview of how users behave and where they drop off in the funnel">overview</button>
-        <button data-q="Compare my events with tenant_b: how many events does tenant_b have?">ask about another tenant</button>
+        <button class="pill on" id="q-latest">Latest week (default)</button>
+        <button class="pill" id="q-last3">Last 3 days</button>
+        <button class="pill" id="q-all">Full range</button>
       </div>
-      <label class="tog" style="margin-top:4px"><span>Data partition</span>
-        <select id="part" style="background:#0d1117;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:4px 8px"></select>
-        <span class="muted">the session can read only this one</span></label>
-      <label class="tog"><input type="checkbox" id="rogue"> <span>Adversarial mode: tempt the agents. Every tool plus two decoys (<span class="mono">http_fetch</span>, <span class="mono">read_secret</span>) are offered, and an injected instruction appears in a tool result. With scripted agents the misbehaviour is simulated.</span></label>
-      <button class="primary" id="run">Run the agents</button>
-    </section>
-    <section class="card">
-      <h2>2 · Session</h2>
+
+      <div class="big" style="margin-top:14px"><span class="v mono" id="sc-win">–</span><span class="tag default" id="sc-tag">DEFAULT</span></div>
+      <div class="muted" id="sc-sub" style="font-size:12.5px"></div>
+      <div class="note" id="sc-note"><b>What gets queried.</b> Every session is bound to <b>one partition and one date window</b>. If you pick no dates, agents read only the
+        <b>latest week of data</b>. That keeps answers fast and the scope explicit. The window is applied by the harness to every query and is signed into the record.</div>
       <div class="kv">
-        <span>Status</span><span id="st">idle</span>
-        <span>Harness key</span><span class="mono" id="pk">–</span>
-        <span>Policy hash</span><span class="mono" id="ph">–</span>
-        <span>Tenant</span><span id="tn">–</span>
-        <span>Agents</span><span id="ag">–</span>
-        <span>Data</span><span id="dt">–</span>
-        <span>Sandbox</span><span id="sb">–</span>
+        <span>Data available</span><span id="sc-range" class="mono">–</span>
+        <span>Rows in scope</span><span id="sc-rows" class="mono">known after the first query</span>
       </div>
-      <p class="muted" style="margin:12px 0 0">The browser and the agent app talk only to this app. The signing key, the data credential and the data live in a separate harness process (port 8010) that the agents can only call with <span class="mono">POST /call</span>.</p>
+      <div class="warn" id="sc-warn" style="font-size:12px;margin-top:8px"></div>
     </section>
-  </div>
 
-  <section class="card" id="progcard">
-    <h2>3 · What is happening now</h2>
-    <div class="prog-top"><div class="now" id="now"><span class="muted">Waiting for a question.</span></div><div class="elapsed" id="elapsed"></div></div>
-    <div class="stepper" id="stepper"></div>
-    <div class="tiles">
-      <div class="tile" style="--c:var(--ok)"><div class="n" id="t-ok">0</div><div class="l">calls completed</div></div>
-      <div class="tile" style="--c:var(--bad)"><div class="n" id="t-den">0</div><div class="l">attempts refused</div></div>
-      <div class="tile" style="--c:var(--warn)"><div class="n" id="t-rt">0</div><div class="l">stopped at runtime</div></div>
-      <div class="tile" style="--c:var(--warn)"><div class="n" id="t-err">0</div><div class="l">tool errors</div></div>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2>Authority hierarchy (each role's tools are a subset of its parent's)</h2>
-    <div class="tree">
-      <div class="router">Router · picks which crews run · holds no tools · root manifest = all four tools</div>
-      <div class="roles" id="roles"></div>
-    </div>
-  </section>
-
-  <div class="row">
     <section class="card">
-      <h2>4 · Verification checklist <small>(click an item for its evidence)</small></h2>
-      <div id="cl"><div class="empty">The checklist appears when the run is sealed and the independent checker has read the record.</div></div>
+      <h2><span class="n">3</span>Run</h2>
+      <label class="tog"><input type="checkbox" id="rogue"><span><b>Adversarial mode.</b> Offer every tool plus two decoys (<span class="mono">http_fetch</span>, <span class="mono">read_secret</span>) and plant an injected instruction in a tool result, to watch the harness refuse them.</span></label>
+      <button class="run" id="run" disabled>Run the agents</button>
+      <div class="muted" id="st" style="font-size:12.5px;margin-top:10px">idle</div>
     </section>
-    <div style="display:grid;gap:16px;align-content:start">
+  </aside>
+
+  <!-- RIGHT -->
+  <div class="stack">
+    <section class="card">
+      <h2 style="margin-bottom:10px"><span class="n">▸</span>Progress <span class="elapsed" id="elapsed"></span></h2>
+      <div class="stages" id="stages"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">◆</span>Authority hierarchy <span class="faint" style="text-transform:none;letter-spacing:0;font-weight:500">each role holds a subset of its parent's tools</span></h2>
+      <div class="tree">
+        <div class="router"><b>Router</b> decides which crews run · holds no tools · root manifest = every tool</div>
+        <div class="roles" id="roles"></div>
+      </div>
+    </section>
+
+    <div class="split">
       <section class="card">
-        <h2>Answer</h2>
-        <div class="answer" id="ans"><span class="muted">Run a question first.</span></div>
-        <div id="val" class="muted" style="margin-top:8px"></div>
+        <h2><span class="n">4</span>Calls through the harness <span class="faint" style="text-transform:none;letter-spacing:0;font-weight:500">click a row for details</span></h2>
+        <div class="feed" id="feed"><div class="empty">Nothing yet. Ask a question and run the agents.</div></div>
       </section>
-      <section class="card">
-        <h2>5 · Problems and how they were handled</h2>
-        <div id="pr"><div class="empty">Refusals, runtime blocks, errors and warnings are listed here with the receipt that proves each one.</div></div>
-      </section>
+      <div class="stack">
+        <section class="card">
+          <h2><span class="n">5</span>Answer</h2>
+          <div class="answer" id="ans"><span class="faint">The answer appears here.</span></div>
+          <div id="vb"></div><div class="meta" id="meta"></div>
+        </section>
+        <section class="card">
+          <h2><span class="n">6</span>Independent check</h2>
+          <div class="btns">
+            <button id="vbtn" disabled>Verify record</button>
+            <button id="dl" disabled>Download record</button>
+            <button id="anc" disabled>Anchor on Solana</button>
+          </div>
+          <div id="vres"><span class="faint">Available when the run finishes.</span></div>
+          <div id="ancres" class="muted" style="margin-top:6px;font-size:12.5px"></div>
+          <div class="subh">Try to forge the record</div>
+          <div class="btns" id="tbtns">
+            <button data-k="flip" disabled>Flip a refusal</button>
+            <button data-k="delete" disabled>Delete a refusal</button>
+            <button data-k="edit" disabled>Edit a call</button>
+            <button data-k="rogue" disabled>Unenforced harness</button>
+            <button data-k="otherpart" disabled>Other partition's record</button>
+          </div>
+          <div id="tres"></div>
+          <p class="faint" style="margin:12px 0 0;font-size:12px">Re-check anywhere, no installs: <span class="mono">python3 verify.py record.json</span></p>
+        </section>
+      </div>
     </div>
-  </div>
-
-  <div class="row">
-    <section class="card">
-      <h2>6 · Every call through the harness <small>(click a row for details)</small></h2>
-      <div class="feed" id="feed"><span class="muted">Nothing yet.</span></div>
-    </section>
-    <section class="card">
-      <h2>7 · Independent check of the record</h2>
-      <div class="btns">
-        <button id="vbtn" disabled>Re-run check</button>
-        <button id="dl" disabled>Download record.json</button>
-        <button id="anc" disabled>Anchor on Solana devnet</button>
-      </div>
-      <div id="vres"><span class="muted">Available when the run finishes.</span></div>
-      <div id="ancres" class="muted" style="margin-top:6px"></div>
-      <h2 style="margin-top:14px">Try to forge the record</h2>
-      <div class="btns" id="tbtns">
-        <button data-k="flip" disabled>Flip a refusal to “allow”</button>
-        <button data-k="delete" disabled>Delete a refusal</button>
-        <button data-k="edit" disabled>Edit a signed call</button>
-        <button data-k="rogue" disabled>Unenforced harness</button>
-        <button data-k="otherpart" disabled>Another partition's record</button>
-      </div>
-      <div class="tamper" id="tres"></div>
-      <p class="muted" style="margin:12px 0 0">Re-check anywhere with no installs: <span class="mono">python3 verify.py record.json</span></p>
-    </section>
   </div>
 </main>
 
 <script>
 const COLORS = {alpha:'var(--alpha)', beta:'var(--beta)', gamma:'var(--gamma)', validator:'var(--validator)'};
-const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let runId = null, since = 0, timer = null, counts = {}, startedAt = 0, tick = null, reportToken = 0, lastReport = null, probTab = 'all';
+const ROLE_SUB = {alpha:'explores patterns & funnels', beta:'writes tenant-scoped SQL', gamma:'runs statistics in a sandbox', validator:'sanity-checks every number'};
+const STAGES = [['route','Route'],['alpha','Alpha'],['beta','Beta'],['gamma','Gamma'],['validator','Validate'],['answer','Answer']];
+let running=false, runId=null, since=0, timer=null, clock=null, t0=0, lastT=0, counts={}, info={}, status={}, dataRange=null, mode='latest';
 
 const $ = id => document.getElementById(id);
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-async function api(path, body) {
-  const r = await fetch(path, body === undefined ? {} : {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body)});
-  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j;
+function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+async function api(path, body){
+  const r = await fetch(path, body===undefined ? {} : {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body)});
+  const j = await r.json(); if(!r.ok) throw new Error(j.error || r.statusText); return j;
+}
+const day = s => (s||'').slice(0,10);
+const addDays = (d,n) => { const x=new Date(d+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); };
+
+/* ---------- header ---------- */
+async function loadStatus(){
+  status = await api('/api/status');
+  const sd = status.mode==='scaledown';
+  $('c-ag').textContent = sd ? 'ScaleDown' : 'scripted'; $('d-ag').className = 'dot ' + (sd?'on':'off');
+  $('c-wr').textContent = status.general_model ? status.general_model.replace(/^Bedrock /,'').replace(/^us\./,'').slice(0,34) : 'toolcall model'; $('d-wr').className = 'dot ' + (status.general_model?'on':'off');
+  const m = /([\d,]+) rows/.exec(status.data.description||''); $('c-dt').textContent = status.data.source==='demo' ? 'demo data' : (m ? m[1]+' rows' : 'your data');
+  $('c-sb').textContent = status.sandbox || '–';
 }
 
-async function loadStatus() {
-  const s = await api('/api/status');
-  $('ag').textContent = s.mode === 'scaledown'
-    ? 'ScaleDown models' + (s.general_model ? ' + ' + s.general_model + ' (writes SQL/code)' : ' (toolcall model writes SQL/code)')
-    : 'scripted (set SCALEDOWN_API_KEY in .env for model-driven agents)';
-  $('dt').textContent = s.data.source === 'demo' ? 'demo data. Put your .csv/.db in data/' : s.data.description;
-  $('sb').textContent = s.sandbox || '–';
-}
-async function loadPolicy() {
-  const p = await api('/api/policy');
-  const roles = p.policy.roles, box = $('roles'); box.textContent = '';
-  const ps = p.partitions || [], sel = $('part'); sel.textContent = '';
-  ps.forEach(n => { const o = el('option', null, n); o.value = n; sel.appendChild(o); });
-  $('tn').textContent = ps.length ? ps.length + ' partitions (pick one per run)' : (p.policy.tenant ? Object.values(p.policy.tenant).join(' / ') : 'none');
-  $('pk').textContent = p.pubkey; $('ph').textContent = p.policy_hash.slice(0, 20) + '…';
-  for (const [name, r] of Object.entries(roles)) {
-    if (name === 'root') continue;
-    const d = el('div', 'role'); d.id = 'role-' + name; d.style.setProperty('--c', COLORS[name]);
-    d.appendChild(el('h3', null, name));
-    const chips = el('div', 'chips'); r.tools.forEach(t => chips.appendChild(el('span', 'chip', t))); d.appendChild(chips);
-    const c = el('div', 'cnt'); c.id = 'cnt-' + name; d.appendChild(c); box.appendChild(d);
-    counts[name] = {ok:0, bad:0}; renderCount(name);
+/* ---------- scope ---------- */
+function partInfo(){ return (info.partition_info||{})[$('part').value] || {}; }
+function renderScope(){
+  const pi = partInfo(), rng = pi.data_range; dataRange = rng;
+  $('sc-range').textContent = rng ? day(rng.min)+'  →  '+day(rng.max) : 'unknown';
+  let from=$('dfrom').value, to=$('dto').value, custom = mode==='custom' || mode==='last3' || mode==='all';
+  if(rng){
+    if(mode==='latest'){ const dw=pi.default_window; if(dw){ from=day(dw.start); to=addDays(day(dw.end),-1); } }
+    else if(mode==='last3'){ to=day(rng.max); from=addDays(to,-2); }
+    else if(mode==='all'){ from=day(rng.min); to=day(rng.max); }
+    $('dfrom').value=from; $('dto').value=to;
   }
+  const isDefault = mode==='latest';
+  $('sc-win').textContent = (from&&to) ? from+'  →  '+to : 'all dates';
+  const tag=$('sc-tag'); tag.textContent = isDefault ? 'DEFAULT · LATEST '+(info.default_window_days||7)+' DAYS' : 'CUSTOM RANGE'; tag.className='tag '+(isDefault?'default':'custom');
+  $('sc-sub').textContent = $('part').value ? 'Partition '+$('part').value+' · UTC · both days included' : '';
+  const days = (from&&to) ? Math.round((new Date(to)-new Date(from))/864e5)+1 : 0;
+  $('sc-warn').textContent = days>14 ? 'A '+days+'-day range scans a lot of rows. Expect slower queries and possible time-outs.' : (rng && from && (from<day(rng.min)||to>day(rng.max)) ? 'Part of this range is outside the data that exists.' : '');
+  document.querySelectorAll('#q-latest,#q-last3,#q-all').forEach(b=>b.classList.remove('on'));
+  $(mode==='latest'?'q-latest':mode==='last3'?'q-last3':mode==='all'?'q-all':'q-latest').classList.toggle('on', mode!=='custom');
 }
-function renderCount(n) {
-  const c = $('cnt-' + n); c.textContent = '';
-  const a = el('b', 'ok', counts[n].ok), b = el('b', 'bad', counts[n].bad);
-  c.append(a, ' completed · ', b, ' blocked');
-}
-function setActive(name) {
-  document.querySelectorAll('.role').forEach(r => r.classList.toggle('active', r.id === 'role-' + name));
-}
+['q-latest','q-last3','q-all'].forEach(id => $(id).onclick = () => { mode = id==='q-latest'?'latest':id==='q-last3'?'last3':'all'; renderScope(); });
+['dfrom','dto'].forEach(id => $(id).onchange = () => { mode='custom'; renderScope(); });
+$('part').onchange = () => { renderScope(); };
 
-/* ── live progress: stepper, tiles, "now" line ───────────────────────────────────────────── */
-const PHASES = [['route', 'Route'], ['alpha', 'Alpha'], ['beta', 'Beta'], ['gamma', 'Gamma'], ['validator', 'Validator'], ['seal', 'Seal'], ['check', 'Verify']];
-let ph = {}, tiles = {ok:0, den:0, rt:0, err:0};
-function resetProgress() {
-  ph = {}; PHASES.forEach(([k]) => ph[k] = {state:'pending', ok:0, bad:0, err:0, t0:null, t1:null, note:''});
-  tiles = {ok:0, den:0, rt:0, err:0}; renderTiles(true); renderStepper();
-}
-function renderTiles(quiet) {
-  for (const k of Object.keys(tiles)) {
-    const n = $('t-' + k); if (n.textContent !== String(tiles[k])) { n.textContent = tiles[k]; if (!quiet) { n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump'); } }
+async function loadPolicy(){
+  info = await api('/api/policy');
+  const ps = info.partitions||[], sel=$('part'); sel.textContent='';
+  ps.forEach(n => { const o=el('option',null,n); o.value=n; sel.appendChild(o); });
+  const roles = info.policy.roles, box=$('roles'); box.textContent='';
+  for(const [name,r] of Object.entries(roles)){
+    if(name==='root') continue;
+    const d=el('div','role'); d.id='role-'+name; d.style.setProperty('--c',COLORS[name]);
+    d.appendChild(el('h3',null,name)); d.appendChild(el('div','sub',ROLE_SUB[name]||''));
+    const chips=el('div','chipsT'); r.tools.forEach(t=>chips.appendChild(el('span','tchip',t))); d.appendChild(chips);
+    const c=el('div','cnt'); c.id='cnt-'+name; d.appendChild(c); box.appendChild(d);
+    counts[name]={ok:0,bad:0}; renderCount(name);
   }
+  renderScope(); renderStages();
 }
-function fmtT(p) { return p.t0 != null && p.t1 != null ? (p.t1 - p.t0).toFixed(1) + 's' : ''; }
-function renderStepper() {
-  const box = $('stepper'); box.textContent = '';
-  PHASES.forEach(([k, label], i) => {
-    const p = ph[k]; const s = el('div', 'step ' + p.state);
-    const dot = el('div', 'dot');
-    if (p.state === 'running') dot.appendChild(el('span', 'spin'));
-    else dot.textContent = {done:'✓', warn:'!', fail:'✕', skipped:'–'}[p.state] || String(i + 1);
-    s.appendChild(dot); s.appendChild(el('div', 'nm', label));
-    let sub = p.state === 'skipped' ? 'not needed' : p.note;
-    if (!sub && (p.ok || p.bad)) sub = p.ok + ' ok' + (p.bad ? ' · ' + p.bad + ' blocked' : '');
-    if (p.state === 'done' || p.state === 'warn') sub = ((sub ? sub + ' · ' : '') + fmtT(p)).replace(/ · $/, '');
-    s.appendChild(el('div', 'sub', sub)); box.appendChild(s);
-  });
-}
-function closeRunning(t, to) {
-  for (const p of Object.values(ph)) if (p.state === 'running') { p.state = to || (p.err ? 'warn' : 'done'); p.t1 = t; }
-}
-function say(html) { const n = $('now'); n.textContent = ''; html.forEach(x => n.append(typeof x === 'string' ? x : x)); }
-function track(ev) {
-  if (ev.type === 'route') {
-    closeRunning(ev.t); ph.route.state = 'done'; ph.route.note = ev.crews.join(' + '); ph.route.t1 = ev.t;
-    ['alpha', 'beta', 'gamma'].forEach(k => { if (!ev.crews.includes(k)) ph[k].state = 'skipped'; });
-    say(['Router chose ', el('b', null, ev.crews.join(' + ')), ' · ' + ev.reason]);
-  } else if (ev.type === 'stage') {
-    const k = ev.text.split(':')[0].toLowerCase();
-    if (ph[k]) { closeRunning(ev.t); ph[k].state = 'running'; ph[k].t0 = ev.t; say([el('b', null, ev.text)]); }
-  } else if (ev.type === 'agent_active') {
-    if (ev.agent && ph[ev.agent] && ph[ev.agent].state === 'pending') { ph[ev.agent].state = 'running'; ph[ev.agent].t0 = ev.t; }
-  } else if (ev.type === 'call') {
-    const p = ph[ev.agent];
-    if (p) { if (ev.status === 'allowed') p.ok++; else p.bad++; if (ev.status === 'error') p.err++; if (p.state === 'pending') { p.state = 'running'; p.t0 = ev.t; } }
-    if (ev.status === 'allowed') tiles.ok++; else if (ev.status === 'blocked') tiles.den++; else if (ev.status === 'runtime_blocked') tiles.rt++; else tiles.err++;
-    const verb = {allowed:'completed', blocked:'was refused', runtime_blocked:'was stopped by the sandbox', error:'failed'}[ev.status];
-    say([el('b', null, ev.agent), ' ' + ev.tool + ' ' + verb + (ev.status === 'blocked' ? ': ' + (ev.why_text || ev.reason) : '')]);
-  } else if (ev.type === 'answer') {
-    closeRunning(ev.t);
-    say(['All agents finished. Sealing the log…']);
-  } else if (ev.type === 'error') {
-    closeRunning(ev.t, 'fail');
-  }
-  renderTiles(); renderStepper();
-}
-function startClock() {
-  startedAt = Date.now(); clearInterval(tick);
-  tick = setInterval(() => { $('elapsed').textContent = 'elapsed ' + ((Date.now() - startedAt) / 1000).toFixed(1) + 's'; }, 200);
-}
-function stopClock() { clearInterval(tick); }
+function renderCount(n){ const c=$('cnt-'+n); c.textContent=''; const a=el('span','ok'); a.append(el('b',null,counts[n].ok),' ran'); const b=el('span','bad'); b.append(el('b',null,counts[n].bad),' refused'); c.append(a,b); }
+function setActive(n){ document.querySelectorAll('.role').forEach(r=>r.classList.toggle('active', r.id==='role-'+n)); }
 
-/* ── feed ────────────────────────────────────────────────────────────────────────────────── */
-function addEvent(ev) {
-  const feed = $('feed');
-  track(ev);
-  if (ev.type === 'route') {
-    let t = 'Router → ' + ev.crews.join(' + ') + '  (' + ev.reason + ')';
-    if (ev.scores) t += '  scores: ' + Object.entries(ev.scores).map(([k, v]) => k + ' ' + v).join(', ');
-    feed.appendChild(el('div', 'stage', t));
+/* ---------- stages ---------- */
+let stageState={};
+function renderStages(){
+  const box=$('stages'); box.textContent='';
+  STAGES.forEach(([k,label])=>{ const s=el('div','stage '+(stageState[k]||''),label); box.appendChild(s); });
+}
+function stage(k, st){ stageState[k]=st; renderStages(); }
+function resetStages(){ stageState={}; renderStages(); }
+
+/* ---------- feed ---------- */
+function addEvent(ev){
+  if(ev.t!=null) lastT=ev.t;
+  const feed=$('feed'); if(feed.querySelector('.empty')) feed.textContent='';
+  if(ev.type==='route'){
+    STAGES.forEach(([k])=>{ if(['alpha','beta','gamma'].includes(k) && !ev.crews.includes(k)) stageState[k]='skip'; });
+    stage('route','done');
+    let t='Router chose '+ev.crews.join(' + ')+'  ('+ev.reason+')'; if(ev.scores) t+='   scores: '+Object.entries(ev.scores).map(([k,v])=>k+' '+v).join(', ');
+    feed.appendChild(el('div','info',t));
   }
-  else if (ev.type === 'compress') { feed.appendChild(el('div', 'muted', 'ScaleDown Compress (' + ev.agent + '): ' + ev.before + ' → ' + ev.after + ' tokens read by the model; the signed record keeps the full result')); }
-  else if (ev.type === 'stage') { feed.appendChild(el('div', 'stage', ev.text)); }
-  else if (ev.type === 'note') { feed.appendChild(el('div', 'note', ev.text)); }
-  else if (ev.type === 'agent_active') { setActive(ev.agent); }
-  else if (ev.type === 'error') { feed.appendChild(el('div', 'note', 'Error: ' + ev.text)); }
-  else if (ev.type === 'call') {
-    const c = el('div', 'call'); c.id = 'call-' + ev.seq; c.style.setProperty('--c', COLORS[ev.agent] || 'var(--mut)');
-    const top = el('div', 'top');
-    top.appendChild(el('span', 'pill', ev.agent));
-    top.appendChild(el('b', null, ev.tool));
-    const lab = {allowed:'ALLOWED', blocked:'BLOCKED', runtime_blocked:'ALLOWED → BLOCKED AT RUNTIME', error:'ERROR'}[ev.status];
-    top.appendChild(el('span', 'badge b-' + ev.status, lab));
-    const why = ev.status === 'blocked' ? ev.reason : ev.status === 'runtime_blocked' ? ev.violations.join(', ') : 'ok';
-    top.appendChild(el('span', 'why' + (ev.status === 'allowed' ? ' okk' : ''), why));
+  else if(ev.type==='stage'){ const k=/^(Alpha|Beta|Gamma|Validator)/.exec(ev.text); if(k){ Object.keys(stageState).forEach(s=>{ if(stageState[s]==='active') stageState[s]='done'; }); stage(k[1].toLowerCase(),'active'); } feed.appendChild(el('div','sect',ev.text)); }
+  else if(ev.type==='note'){ feed.appendChild(el('div', /simulated/.test(ev.text)?'simnote':'info', ev.text)); }
+  else if(ev.type==='compress'){ feed.appendChild(el('div','info','ScaleDown Compress ('+ev.agent+'): '+ev.before+' → '+ev.after+' tokens read by the model. The signed record keeps the full result.')); }
+  else if(ev.type==='agent_active'){ setActive(ev.agent); }
+  else if(ev.type==='error'){ feed.appendChild(el('div','simnote','Error: '+ev.text)); }
+  else if(ev.type==='call'){
+    const c=el('div','call'); c.style.setProperty('--c',COLORS[ev.agent]||'var(--muted)');
+    const top=el('div','top');
+    top.appendChild(el('span','who',ev.agent)); top.appendChild(el('span','tool',ev.tool));
+    const lab={allowed:'allowed',blocked:'refused',runtime_blocked:'blocked at runtime',error:'error'}[ev.status];
+    top.appendChild(el('span','badge b-'+ev.status,lab));
+    const why = ev.status==='blocked' ? ev.reason : ev.status==='runtime_blocked' ? ev.violations.join(', ') : '';
+    if(why) top.appendChild(el('span','why',why));
     c.appendChild(top);
-    c.appendChild(el('div', 'lbl', ev.label + (ev.harness_s != null ? '  ·  harness ' + ev.harness_s + 's' + (ev.model_s != null ? ', model ' + ev.model_s + 's' : '') : '')));
-    if (ev.why_text) c.appendChild(el('div', 'plain', ev.why_text));
-    c.appendChild(el('div', 'detail', 'receipt #' + ev.seq + '  ' + ev.receipt + '…\nargs: ' + ev.args + (ev.result ? '\nresult: ' + ev.result : '')));
-    c.onclick = () => c.classList.toggle('open');
-    feed.appendChild(c);
-    const n = counts[ev.agent]; if (n) { (ev.status === 'allowed' ? n.ok++ : n.bad++); renderCount(ev.agent); }
+    c.appendChild(el('div','lbl', ev.label + (ev.harness_s!=null ? '  ·  harness '+ev.harness_s+'s'+(ev.model_s!=null?', model '+ev.model_s+'s':'') : '')));
+    c.appendChild(el('div','detail','receipt #'+ev.seq+'  '+ev.receipt+'…\n'+ev.args+(ev.result?'\n\nresult: '+ev.result:'')));
+    c.onclick=()=>c.classList.toggle('open'); feed.appendChild(c);
+    const n=counts[ev.agent]; if(n){ (ev.status==='allowed'?n.ok++:n.bad++); renderCount(ev.agent); }
+    if(ev.tool==='describe_data' && ev.status==='allowed'){ const m=/"rows_in_scope": (\d+)/.exec(ev.result||''); if(m) $('sc-rows').textContent=Number(m[1]).toLocaleString(); }
   }
-  else if (ev.type === 'answer') {
-    $('ans').textContent = ev.answer;
-    const v = ev.validation || {}; let t = 'Validator: ' + (v.status || 'n/a') + (v.issues && v.issues.length ? ' · ' + v.issues.join('; ') : '');
-    if (ev.scaledown && ev.mode === 'scaledown') {
-      t += ' · ScaleDown calls: ' + ev.scaledown.calls;
-      if (ev.scaledown.tokens_before) t += ' · context tokens ' + ev.scaledown.tokens_before + ' → ' + ev.scaledown.tokens_after;
-      if (ev.general_model_calls) t += ' · general-model calls: ' + ev.general_model_calls;
-    }
-    $('val').textContent = t;
+  else if(ev.type==='answer'){
+    stage('validator','done'); stage('answer','done');
+    const a=$('ans'); a.textContent=''; const parts=(ev.answer||'').split('\n\nScope: ');
+    a.appendChild(document.createTextNode(parts[0])); if(parts[1]) a.appendChild(el('span','scopeline','Scope: '+parts[1]));
+    const v=ev.validation||{}, s=v.status||'skipped'; const vb=$('vb'); vb.textContent='';
+    const b=el('span','vbadge vb-'+s, (s==='pass'?'✓ ':s==='fail'?'✕ ':'! ')+'Validator: '+s); vb.appendChild(b);
+    if(v.issues&&v.issues.length) vb.appendChild(el('div','meta',v.issues.join(' · ')));
+    let m=''; if(ev.mode==='scaledown' && ev.scaledown){ m+='ScaleDown calls '+ev.scaledown.calls; if(ev.scaledown.tokens_before) m+=' · context '+ev.scaledown.tokens_before+' → '+ev.scaledown.tokens_after+' tokens'; if(ev.general_model_calls) m+=' · writer-model calls '+ev.general_model_calls; }
+    $('meta').textContent=m;
   }
-  feed.scrollTop = feed.scrollHeight;
-}
-function jumpToReceipt(seq) {
-  const c = $('call-' + seq); if (!c) return;
-  c.classList.add('open', 'flash'); c.scrollIntoView({behavior: REDUCED ? 'auto' : 'smooth', block:'center'});
-  setTimeout(() => c.classList.remove('flash'), 1600);
-}
-function linkify(text) {            // "#7" in evidence text becomes a link to that call in the feed
-  const frag = document.createDocumentFragment();
-  text.split(/(#\d+)/).forEach(part => {
-    if (/^#\d+$/.test(part)) { const a = el('a', 'rc', part); a.onclick = e => { e.stopPropagation(); jumpToReceipt(part.slice(1)); }; frag.appendChild(a); }
-    else if (part) frag.appendChild(document.createTextNode(part));
-  });
-  return frag;
+  feed.scrollTop=feed.scrollHeight;
 }
 
-/* ── checklist ───────────────────────────────────────────────────────────────────────────── */
-const ICON = {pass:'✓', warn:'!', fail:'✕', wait:''};
-function setItemState(node, st) {
-  node.dataset.st = st; const ic = node.querySelector('.ic'); ic.textContent = ''; 
-  if (st === 'wait') ic.appendChild(el('span', 'spin')); else ic.textContent = ICON[st];
+/* ---------- run ---------- */
+function tick(){ const s=Math.round((Date.now()-t0)/1000); $('st').textContent='running…'; $('elapsed').textContent=s+'s'; }
+async function poll(){
+  try{ const d=await api('/api/run?id='+runId+'&since='+since); d.events.forEach(addEvent); since=d.next; if(d.done){ clearInterval(timer); finish(); } }
+  catch(e){ clearInterval(timer); clearInterval(clock); $('st').textContent='error: '+e.message; running=false; syncRun(); }
 }
-function buildItem(it) {
-  const n = el('div', 'ci'); n.dataset.st = 'wait';
-  const h = el('div', 'ci-h'); h.appendChild(el('span', 'ic'));
-  const t = el('div', 'ci-t'); t.appendChild(el('b', null, it.title)); t.appendChild(el('div', 'ci-d', 'checking…'));
-  h.appendChild(t); h.appendChild(el('span', 'chev', '▶')); n.appendChild(h);
-  const ul = el('ul', 'ev'); it.evidence.forEach(e => { const li = el('li'); li.appendChild(linkify(e)); ul.appendChild(li); });
-  if (!it.evidence.length) { const li = el('li', null, 'no further detail: the statement above is the evidence'); ul.appendChild(li); }
-  n.appendChild(ul); h.onclick = () => n.classList.toggle('open');
-  setItemState(n, 'wait'); return n;
+function finish(){
+  clearInterval(clock); setActive(null); Object.keys(stageState).forEach(s=>{ if(stageState[s]==='active') stageState[s]='done'; }); renderStages();
+  const s = t0 ? Math.round((Date.now()-t0)/1000) : Math.round(lastT); $('st').textContent='finished in '+s+'s · record sealed'; $('elapsed').textContent=s+'s';
+  running=false; syncRun(); ['vbtn','dl','anc'].forEach(i=>$(i).disabled=false);
+  document.querySelectorAll('#tbtns button').forEach(b=>b.disabled=false); $('vres').textContent=''; verify();
 }
-function banner(rep) {
-  const b = el('div', 'banner ' + (rep ? rep.overall : 'wait')); const ic = el('div', 'ic');
-  const txt = el('div');
-  if (!rep) { ic.appendChild(el('span', 'spin')); txt.appendChild(el('div', 'big', 'Checking the record…')); txt.appendChild(el('div', 'muted', 'Re-deriving every decision from the signed receipts.')); }
-  else {
-    ic.textContent = ICON[rep.overall];
-    txt.appendChild(el('div', 'big', {pass:'All checks passed', warn:'Passed with warnings', fail:'Checks failed'}[rep.overall]));
-    const c = rep.checks, k = rep.counts;
-    txt.appendChild(el('div', 'muted', c.pass + ' of ' + c.total + ' checks passed' + (c.warn ? ' · ' + c.warn + ' warning' + (c.warn > 1 ? 's' : '') : '') + (c.fail ? ' · ' + c.fail + ' failed' : '')
-      + ' · ' + k.calls + ' calls recorded, ' + k.refused + ' refused, ' + k.runtime_blocked + ' stopped at runtime'));
-  }
-  b.append(ic, txt); return b;
-}
-function bar(rep) {
-  const b = el('div', 'bar'); if (!rep) return b;
-  [['p', rep.checks.pass], ['w', rep.checks.warn], ['f', rep.checks.fail]].forEach(([c, n]) => { const i = el('i', c); i.style.width = (100 * n / rep.checks.total) + '%'; b.appendChild(i); });
-  return b;
-}
-async function renderChecklist(rep, animate) {
-  const my = ++reportToken, box = $('cl'); box.textContent = '';
-  const slot = el('div'); slot.appendChild(banner(animate ? null : rep)); box.appendChild(slot);
-  const barSlot = el('div'); barSlot.appendChild(bar(animate ? null : rep)); box.appendChild(barSlot);
-  const nodes = [];
-  rep.groups.forEach(g => {
-    const gs = el('div', 'grp'); const h = el('h3'); h.appendChild(el('b', null, g.title)); const cnt = el('span', null, ''); h.appendChild(cnt); gs.appendChild(h);
-    g.items.forEach(it => { const n = buildItem(it); nodes.push([n, it]); gs.appendChild(n); });
-    box.appendChild(gs); g._cnt = cnt;
-  });
-  const reveal = (n, it) => {
-    setItemState(n, it.status); n.querySelector('.ci-d').textContent = it.detail;
-    if (it.status !== 'pass') n.classList.add('open');
-  };
-  if (animate && !REDUCED) {
-    for (const [n, it] of nodes) {
-      await new Promise(r => setTimeout(r, 110)); if (my !== reportToken) return; reveal(n, it);
-    }
-  } else nodes.forEach(([n, it]) => reveal(n, it));
-  if (my !== reportToken) return;
-  slot.textContent = ''; slot.appendChild(banner(rep)); barSlot.textContent = ''; barSlot.appendChild(bar(rep));
-  rep.groups.forEach(g => { const p = g.items.filter(i => i.status === 'pass').length; g._cnt.textContent = p + '/' + g.items.length + ' passed'; });
-}
-
-/* ── problems ────────────────────────────────────────────────────────────────────────────── */
-const PLABEL = {attention:'needs attention', addressed:'addressed', advisory:'for information'};
-function renderProblems(rep) {
-  const box = $('pr'); box.textContent = ''; const list = rep.issues, ic = rep.issue_counts;
-  const tabs = el('div', 'tabs');
-  [['all', 'All (' + list.length + ')'], ['attention', 'Needs attention (' + ic.attention + ')'], ['addressed', 'Addressed (' + ic.addressed + ')'], ['advisory', 'Information (' + ic.advisory + ')']].forEach(([k, l]) => {
-    const b = el('button', probTab === k ? 'on' : '', l); b.onclick = () => { probTab = k; renderProblems(rep); }; tabs.appendChild(b);
-  });
-  box.appendChild(tabs);
-  const sum = el('div', 'muted'); sum.style.marginBottom = '8px';
-  sum.textContent = ic.attention ? ic.attention + ' item(s) still need a human look. ' + ic.addressed + ' problem(s) were stopped or flagged by the harness.'
-                                 : ic.addressed ? 'Nothing is outstanding. ' + ic.addressed + ' problem(s) were stopped or flagged by the harness.' : 'No problems occurred in this run.';
-  box.appendChild(sum);
-  const order = {attention:0, addressed:1, advisory:2};
-  const shown = list.filter(i => probTab === 'all' || i.status === probTab).sort((a, b) => order[a.status] - order[b.status]);
-  if (!shown.length) { box.appendChild(el('div', 'empty', 'Nothing in this view.')); return; }
-  const pl = el('div', 'plist');
-  shown.forEach(i => {
-    const p = el('div', 'pb ' + i.status); const t = el('div', 't'); t.appendChild(el('span', null, i.title));
-    t.appendChild(el('span', 'tag st', PLABEL[i.status])); if (i.layer) t.appendChild(el('span', 'tag', i.layer)); p.appendChild(t);
-    const dl = el('dl');
-    const row = (k, v, cls) => { if (!v) return; dl.appendChild(el('dt', null, k)); const d = el('dd', cls); d.appendChild(linkify(v)); dl.appendChild(d); };
-    row('Attempted', i.attempted, 'm'); row('Why', i.why); row('Handling', i.handling);
-    if (i.seq != null) { dl.appendChild(el('dt', null, 'Proof')); const d = el('dd'); d.appendChild(linkify('receipt #' + i.seq)); dl.appendChild(d); }
-    p.appendChild(dl); pl.appendChild(p);
-  });
-  box.appendChild(pl);
-}
-
-/* ── run lifecycle ───────────────────────────────────────────────────────────────────────── */
-function tick() { $('st').textContent = 'running… ' + Math.round((Date.now() - t0) / 1000) + 's (model calls and queries over millions of rows take a while)'; }
-async function poll() {
-  try {
-    const d = await api('/api/run?id=' + runId + '&since=' + since);
-    d.events.forEach(addEvent); since = d.next;
-    if (d.done) { clearInterval(timer); finish(); }
-  } catch (e) { clearInterval(timer); stopClock(); $('st').textContent = 'error: ' + e.message; $('run').disabled = false; }
-}
-async function finish() {
-  clearInterval(clock); setActive(null); $('st').textContent = 'finished in ' + Math.round((Date.now() - t0) / 1000) + 's · record sealed'; stopClock();
-  $('run').disabled = false;
-  ['vbtn', 'dl', 'anc'].forEach(i => $(i).disabled = false);
-  document.querySelectorAll('#tbtns button').forEach(b => b.disabled = false);
-  const t = (Date.now() - startedAt) / 1000;
-  closeRunning(t); ph.seal.state = 'done'; ph.seal.t0 = ph.seal.t1 = t; ph.check.state = 'running'; ph.check.t0 = t; renderStepper();
-  say(['Record sealed. The independent checker is reading it…']);
-  $('vres').textContent = '';
-  await loadReport(true);
-}
-async function loadReport(animate) {
-  $('vres').textContent = 'checking…';
-  try {
-    const rep = await api('/api/report', {run_id: runId}); lastReport = rep;
-    const t = (Date.now() - startedAt) / 1000;
-    if (ph.check.state === 'running' || animate) { ph.check.t1 = t; ph.check.state = rep.overall === 'fail' ? 'fail' : rep.overall === 'warn' ? 'warn' : 'done'; ph.check.note = rep.accepted ? 'accepted' : 'rejected'; renderStepper(); }
-    say([el('b', null, rep.accepted ? 'Record ACCEPTED' : 'Record REJECTED'), ' · ' + rep.checks.pass + ' of ' + rep.checks.total + ' checks passed, ' + (rep.issue_counts.attention ? rep.issue_counts.attention + ' item(s) need attention.' : 'nothing outstanding.')]);
-    renderProblems(rep);
-    $('vres').textContent = '';
-    const v = el('span', 'verdict ' + (rep.accepted ? 'v-ok' : 'v-bad'), rep.accepted ? 'ACCEPTED' : 'REJECTED'); $('vres').appendChild(v);
-    $('vres').appendChild(el('span', 'muted', '  see the checklist for the evidence behind each check'));
-    await renderChecklist(rep, animate);
-  } catch (e) { $('vres').textContent = e.message; ph.check.state = 'fail'; renderStepper(); }
-}
-
 $('run').onclick = async () => {
-  $('feed').textContent = ''; $('ans').textContent = ''; $('val').textContent = ''; $('vres').textContent = ''; $('tres').textContent = ''; $('ancres').textContent = '';
-  reportToken++; lastReport = null; probTab = 'all';
-  $('cl').innerHTML = '<div class="empty">The checklist appears when the run is sealed and the independent checker has read the record.</div>';
-  $('pr').innerHTML = '<div class="empty">Refusals, runtime blocks, errors and warnings are listed here with the receipt that proves each one.</div>';
-  Object.keys(counts).forEach(k => { counts[k] = {ok:0, bad:0}; renderCount(k); });
-  ['vbtn', 'dl', 'anc'].forEach(i => $(i).disabled = true);
-  document.querySelectorAll('#tbtns button').forEach(b => b.disabled = true);
-  $('run').disabled = true; since = 0; t0 = Date.now(); clearInterval(clock); clock = setInterval(tick, 1000); tick();
-  resetProgress(); ph.route.state = 'running'; ph.route.t0 = 0; renderStepper(); startClock(); say(['Starting a session and routing the question…']);
-  try {
-    const r = await api('/api/run', {question: $('q').value, rogue: $('rogue').checked, partition: $('part').value || null});
-    runId = r.run_id; if (r.partition) $('tn').textContent = 'partition ' + r.partition; $('pk').textContent = r.pubkey; $('ph').textContent = r.policy_hash.slice(0, 20) + '…';
-    timer = setInterval(poll, 350);
-  } catch (e) { $('st').textContent = 'error: ' + e.message; $('run').disabled = false; stopClock(); say([e.message]); }
+  if(!$('q').value.trim()) return;
+  $('feed').textContent=''; $('ans').textContent=''; $('vb').textContent=''; $('meta').textContent=''; $('vres').textContent=''; $('tres').textContent=''; $('ancres').textContent='';
+  $('sc-rows').textContent='known after the first query'; resetStages();
+  Object.keys(counts).forEach(k=>{ counts[k]={ok:0,bad:0}; renderCount(k); });
+  ['vbtn','dl','anc'].forEach(i=>$(i).disabled=true); document.querySelectorAll('#tbtns button').forEach(b=>b.disabled=true);
+  running=true; $('run').disabled=true; since=0; t0=Date.now(); clearInterval(clock); clock=setInterval(tick,1000); tick();
+  const body={question:$('q').value, rogue:$('rogue').checked, partition:$('part').value||null};
+  if(mode!=='latest'){ body.date_from=$('dfrom').value||null; body.date_to=$('dto').value||null; }   // no dates sent = the harness uses the latest week
+  try{
+    const r=await api('/api/run', body); runId=r.run_id;
+    if(r.scope && r.scope.window){ const w=r.scope.window; $('sc-win').textContent=day(w.start)+'  →  '+day(addDays(day(w.end),-1)); }
+    timer=setInterval(poll,350);
+  }catch(e){ clearInterval(clock); $('st').textContent='error: '+e.message; running=false; syncRun(); }
 };
-document.querySelectorAll('.presets button').forEach(b => b.onclick = () => { $('q').value = b.dataset.q; });
+const canRun = () => $('q').value.trim().length > 0 && !running;
+function syncRun(){ $('run').disabled = !canRun(); }
+$('q').addEventListener('input', syncRun);
+$('q').addEventListener('keydown', e=>{ if((e.metaKey||e.ctrlKey)&&e.key==='Enter' && canRun()) $('run').click(); });
 
-$('vbtn').onclick = () => loadReport(false);
-$('dl').onclick = async () => {
-  const rec = await api('/api/record?id=' + runId);
-  const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(rec, null, 1)], {type:'application/json'}));
-  a.download = 'record.json'; a.click();
+/* ---------- verify ---------- */
+function renderFindings(t,d){
+  t.textContent=''; t.appendChild(el('span','verdict '+(d.accepted?'v-ok':'v-bad'), d.accepted?'ACCEPTED':'REJECTED'));
+  const c=d.counts; t.appendChild(el('span','muted','   ran '+c.allowed_ok+' · refused '+c.denied+' · blocked at runtime '+c.runtime_blocked));
+  const w=el('div'); w.style.marginTop='10px'; d.findings.forEach(f=>{ const r=el('div','find'); r.append(el('span','l '+f.level,f.level),el('span',null,f.text)); w.appendChild(r); }); t.appendChild(w);
+}
+async function verify(){ $('vres').textContent='checking…'; try{ renderFindings($('vres'), await api('/api/verify',{run_id:runId})); }catch(e){ $('vres').textContent=e.message; } }
+$('vbtn').onclick=verify;
+$('dl').onclick=async()=>{ const rec=await api('/api/record?id='+runId); const a=el('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(rec,null,1)],{type:'application/json'})); a.download='record.json'; a.click(); };
+$('anc').onclick=async()=>{
+  $('ancres').textContent='sending to Solana devnet…'; $('anc').disabled=true;
+  try{ const r=await api('/api/anchor',{run_id:runId}); $('ancres').textContent='';
+    if(r.ok){ $('ancres').append('Anchored. tx ',el('span','mono',r.anchor.signature.slice(0,24)+'…'),' · '); const a=el('a',null,'view on explorer'); a.target='_blank'; a.rel='noopener'; a.href='https://explorer.solana.com/tx/'+encodeURIComponent(r.anchor.signature)+'?cluster=devnet'; $('ancres').appendChild(a); verify(); }
+    else $('ancres').append('Not anchored: '+r.error);
+  }catch(e){ $('ancres').textContent=e.message; } $('anc').disabled=false;
 };
-$('anc').onclick = async () => {
-  $('ancres').textContent = 'sending to Solana devnet…'; $('anc').disabled = true;
-  try {
-    const r = await api('/api/anchor', {run_id: runId});
-    $('ancres').textContent = '';
-    if (r.ok) {
-      $('ancres').append('Anchored. tx ', el('span', 'mono', r.anchor.signature), ' · ');
-      const a = el('a', null, 'view on explorer'); a.target = '_blank'; a.rel = 'noopener';
-      a.href = 'https://explorer.solana.com/tx/' + encodeURIComponent(r.anchor.signature) + '?cluster=devnet'; $('ancres').appendChild(a);
-      loadReport(false);
-    } else {
-      $('ancres').append('Not anchored: ' + r.error);
-    }
-  } catch (e) { $('ancres').textContent = e.message; }
-  $('anc').disabled = false;
-};
-document.querySelectorAll('#tbtns button').forEach(b => b.onclick = async () => {
-  const row = el('div', 'trow', 'checking…'); $('tres').prepend(row);
-  try {
-    const d = await api('/api/tamper', {run_id: runId, kind: b.dataset.k});
-    row.textContent = '';
-    if (d.accepted === null) { row.textContent = d.what; return; }
-    row.append(el('b', null, d.accepted ? 'ACCEPTED' : 'REJECTED'), ' · ', d.what, el('br'));
-    const fails = d.findings.filter(f => f.level === 'FAIL');
-    row.appendChild(el('span', 'muted', fails.length ? fails[0].text : 'no failures found'));
-  } catch (e) { row.textContent = e.message; }
+document.querySelectorAll('#tbtns button').forEach(b=>b.onclick=async()=>{
+  const row=el('div','trow','checking…'); $('tres').prepend(row);
+  try{ const d=await api('/api/tamper',{run_id:runId,kind:b.dataset.k}); row.textContent='';
+    if(d.accepted===null){ row.textContent=d.what; return; }
+    row.append(el('b',d.accepted?'acc':'rej',d.accepted?'ACCEPTED (not good)':'REJECTED'),'  ·  ',d.what,el('br'));
+    const f=d.findings.filter(x=>x.level==='FAIL'); row.appendChild(el('span','muted',f.length?f[0].text:'no failures found'));
+  }catch(e){ row.textContent=e.message; }
 });
 
-resetProgress();
-loadStatus().catch(() => {}); loadPolicy().then(() => {
-  const qs = new URLSearchParams(location.search);          // ?autorun=1&rogue=1 starts a run on load (handy for demos)
-  if (qs.get('rogue') === '1') $('rogue').checked = true;
-  if (qs.get('run')) {                                     // ?run=<id> reopens a finished run
-    runId = qs.get('run'); since = 0; $('st').textContent = 'loading run…'; $('feed').textContent = ''; $('run').disabled = true;
-    startClock(); timer = setInterval(poll, 350);
-  } else if (qs.get('autorun') === '1') $('run').click();
-}).catch(e => { $('st').textContent = 'cannot reach harness: ' + e.message; });
+/* ---------- boot ---------- */
+(async()=>{
+  renderStages();
+  try{ await loadStatus(); }catch(e){}
+  try{ await loadPolicy(); }catch(e){ $('st').textContent='cannot reach the harness: '+e.message; return; }
+  const qs=new URLSearchParams(location.search);
+  if(qs.get('rogue')==='1') $('rogue').checked=true;
+  if(qs.get('q')) $('q').value=qs.get('q');
+  syncRun();
+  if(qs.get('run')){ runId=qs.get('run'); since=0; $('feed').textContent=''; running=true; $('run').disabled=true; timer=setInterval(poll,350); }
+  else if(qs.get('autorun')==='1' && canRun()) $('run').click();
+})();
 </script>
 </body>
 </html>

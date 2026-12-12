@@ -3,8 +3,8 @@
   "tools": {
     "journey_metrics": {
       "event_column": "event_type",
-      "session_column": "user_session",
-      "dimension_column": "brand",
+      "session_column": "user_id",
+      "dimension_column": null,
       "view_event": "view",
       "conversion_event": "purchase"
     },
@@ -140,30 +140,11 @@
       "tenant": {
         "client_id": "tenant_c"
       }
-    },
-    "tenant_a@w1": {
-      "database": "events_tenant_a.db",
-      "tenant": {
-        "client_id": "tenant_a"
-      },
-      "time_window": {
-        "column": "event_time",
-        "format": "text",
-        "start": "2019-10-01T00:00:00Z",
-        "end": "2019-10-08T00:00:00Z"
-      }
-    },
-    "tenant_a@w2": {
-      "database": "events_tenant_a.db",
-      "tenant": {
-        "client_id": "tenant_a"
-      },
-      "time_window": {
-        "column": "event_time",
-        "format": "text",
-        "start": "2019-10-08T00:00:00Z",
-        "end": "2019-10-15T00:00:00Z"
-      }
     }
-  }
+  },
+  "time": {
+    "column": "event_time",
+    "format": "text"
+  },
+  "default_window_days": 7
 }

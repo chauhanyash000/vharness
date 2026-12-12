@@ -45,6 +45,36 @@ def _mask_literals(sql: str) -> str:
     return _STR_LIT.sub(lambda m: "'" + "x" * (len(m.group(0)) - 2) + "'", sql)
 
 
+_ISO_FULL = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def norm_ts(v: Any) -> str:
+    """'2019-10-25' -> '2019-10-25T00:00:00Z'. Anything else that is not already full ISO-Z is rejected."""
+    s = str(v).strip()
+    if _ISO_DATE.match(s):
+        s += "T00:00:00Z"
+    if not _ISO_FULL.match(s):
+        raise ValueError("time must be YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ, got %r" % s[:40])
+    return s
+
+
+def narrow_window(configured: Any, time_cfg: Any, requested: Dict[str, Any]) -> Dict[str, Any]:
+    """Build the effective window for a session. `requested` is {start, end} (end exclusive)."""
+    start, end = norm_ts(requested.get("start")), norm_ts(requested.get("end"))
+    if start >= end:
+        raise ValueError("window start must be before its end")
+    if configured:
+        c_start, c_end = norm_ts(configured["start"]), norm_ts(configured["end"])
+        if start < c_start or end > c_end:
+            raise ValueError("requested window %s..%s is outside the partition's permitted window %s..%s" % (start, end, c_start, c_end))
+        base = dict(configured)
+    else:
+        base = dict(time_cfg or {"column": "__time", "format": "iso"})
+    base["start"], base["end"] = start, end
+    return base
+
+
 class Policy:
     """
     `partition` selects one named scope from doc["partitions"]; its tenant / time_window / database replace the
@@ -52,7 +82,7 @@ class Policy:
     created "unscoped". The whole document (all partitions) is hashed, so the pinned policy covers every partition.
     """
 
-    def __init__(self, doc: Dict[str, Any], partition: Any = None):
+    def __init__(self, doc: Dict[str, Any], partition: Any = None, window: Any = None):
         self.doc = doc
         self.hash = sha256_hex(canon(doc))
         parts = doc.get("partitions")
@@ -72,6 +102,12 @@ class Policy:
         self.tenant_in_file = bool(self.database) and scope.get("tenant_in_file", True)
         self.tenant = scope["tenant"] if "tenant" in scope else (doc.get("tenant") or {})
         self.window = scope["time_window"] if "time_window" in scope else doc.get("time_window")
+        # A session may ask for a narrower window of its partition's data. It is validated here, recorded in the signed
+        # session header, and rebuilt by the checker, so what the agent could see is part of the evidence.
+        self.requested_window = None
+        if window:
+            self.window = narrow_window(self.window, doc.get("time"), window)
+            self.requested_window = {"start": self.window["start"], "end": self.window["end"]}
         self.tools = doc["tools"]
         for col in list(self.tenant) + ([self.window.get("column", "__time")] if self.window else []):
             if not _IDENT.match(col):

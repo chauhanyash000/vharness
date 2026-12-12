@@ -241,15 +241,19 @@ def journey_metrics(ctx: Ctx, args: Dict[str, Any]) -> Dict[str, Any]:
         per_event = {r[0]: {"events": r[1], "sessions": r[2]} for r in con.execute(ctx.policy.scope(
             'SELECT "%s", COUNT(*), COUNT(DISTINCT "%s") FROM %s GROUP BY "%s"' % (ev, sess, ds, ev)))}
         by_dim = {}
-        if dim in have:
+        if dim and dim in have:
             by_dim = {str(r[0]): r[1] for r in con.execute(ctx.policy.scope(
                 'SELECT "%s", COUNT(DISTINCT "%s") FROM %s GROUP BY "%s"' % (dim, sess, ds, dim)))}
     finally:
         con.close()
     views = per_event.get(view_ev, {}).get("sessions", 0)
     buys = per_event.get(conv_ev, {}).get("sessions", 0)
-    return {"per_event": per_event, "sessions_by_" + dim: by_dim,
-            "view_to_purchase_rate": round(buys / views, 4) if views else 0.0}
+    out = {"unit": "distinct %s per event type (key 'sessions' below counts distinct %s values)" % (sess, sess),
+           "per_event": per_event, "view_to_purchase_rate": round(buys / views, 4) if views else 0.0,
+           "view_to_purchase_rate_means": "distinct %s with a purchase / distinct %s with a view" % (sess, sess)}
+    if by_dim:
+        out["distinct_%s_by_%s" % (sess, dim)] = by_dim
+    return out
 
 
 def describe_data(ctx: Ctx, args: Dict[str, Any]) -> Dict[str, Any]:
@@ -291,6 +295,7 @@ def describe_data(ctx: Ctx, args: Dict[str, Any]) -> Dict[str, Any]:
     finally:
         con.close()
     return {"table": ds, "partition": ctx.policy.partition, "database": ctx.policy.database, "time_range_in_scope": exact,
+            "window": ({"start": ctx.policy.window["start"], "end_exclusive": ctx.policy.window["end"]} if ctx.policy.window else None),
             "rows_in_scope": n, "profile_sample_rows": min(n, sample),
             "profile_note": "top_values_in_sample / sample_min / sample_max / null_share_in_sample come from the first %d rows in "
                             "storage order and are NOT representative of all rows. rows_in_scope and time_range_in_scope are exact. "
@@ -418,7 +423,7 @@ def _scan(obj: Any, path: str, issues: List[str]) -> None:
         low = path.lower()
         if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
             issues.append("nan_or_inf: %s" % path)
-        if any(k in low for k in ("rate", "conversion", "ratio", "probability", "share")) \
+        if any(k in low for k in ("rate", "conversion", "ratio", "probability", "share", "pct", "percent")) \
                 and not 0 <= obj <= 100:
             issues.append("out_of_range_rate: %s=%s" % (path, obj))
         if "correlation" in low and not -1 <= obj <= 1:

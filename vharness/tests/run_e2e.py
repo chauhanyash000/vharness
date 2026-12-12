@@ -93,7 +93,9 @@ try:
     start(["app_server.py"], {"APP_PORT": str(P["app"]), "HARNESS_URL": "http://127.0.0.1:%d" % P["harness"], "POLICY_FILE": polfile,
                               "SCALEDOWN_API_KEY": "test", "SCALEDOWN_BASE_URL": "http://127.0.0.1:%d" % P["mock"],
                               "LLM_API_KEY": "k", "LLM_MODEL": "mock-writer", "LLM_BASE_URL": "http://127.0.0.1:%d/v1" % P["mock"],
-                              "COMPRESS_OVER_CHARS": "300"})
+                              "COMPRESS_OVER_CHARS": "300",
+                              # blank, not absent: the app loads the real .env, and a Bedrock key there would replace the mock writer
+                              "AWS_BEARER_TOKEN_BEDROCK": "", "BEDROCK_MODEL_ID": ""})
     check("services start", all(wait(P[k]) for k in ("mock", "sandbox", "harness")) and wait(P["app"], "/api/status"))
     time.sleep(0.5)
     st = http("GET", P["app"], "/api/status")

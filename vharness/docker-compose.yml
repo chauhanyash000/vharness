@@ -1,5 +1,5 @@
 # docker compose up --build        then open http://127.0.0.1:8000
-# Requires vharness/.env (copy .env.example). Your data goes in ../data (see data/README.md).
+# Requires ../.env (project root) holding your keys, and prepared data in ../data/prepared (see data/README.md).
 name: vharness
 
 networks:
@@ -59,10 +59,9 @@ services:
     networks: [internal, egress]
     depends_on:
       harness: {condition: service_healthy}
-    env_file:
-      - path: .env
-        required: false   # without it the app runs scripted demo agents
-    volumes: ["./policy.json:/config/policy.json:ro"]
+    volumes:
+      - "./policy.json:/config/policy.json:ro"
+      - "../.env:/app/.env:ro"   # the app's own loader reads it (it also accepts the free-form "ScaleDown API key = ..." line)
     tmpfs: ["/tmp:size=32m"]
     ports: ["127.0.0.1:8000:8000"]
     pids_limit: 128

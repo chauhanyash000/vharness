@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import copy
 import json
+import urllib.error
 import os
 import sys
 import threading
@@ -57,7 +58,8 @@ def _worker(run_id: str, question: str, rogue: bool) -> None:
         info = get_json(HARNESS + "/policy")
         run["summary"] = agents.run_question(client, question, rogue, emit, sd=SD, code_llm=CODE_LLM,
                                              policy=info["policy"], data_source=info["data"]["source"],
-                                             partition=run.get("partition"), partitions=info.get("partitions") or [])
+                                             partition=run.get("partition"), partitions=info.get("partitions") or [],
+                                             scope_info=run.get("scope"))
         run["seal"] = post_json(HARNESS + "/seal", {"session": run["session"]})
     except Exception as e:
         emit({"type": "error", "text": "%s: %s" % (type(e).__name__, str(e)[:200])})
@@ -81,7 +83,7 @@ def r_policy(h, q, b):
 def r_status(h, q, b):
     info = get_json(HARNESS + "/policy")
     return 200, {"mode": "scaledown" if SD.enabled else "scripted", "scaledown": SD.enabled,
-                 "general_model": CODE_LLM.model if CODE_LLM.enabled else None,
+                 "general_model": CODE_LLM.label if CODE_LLM.enabled else None,
                  "data": info["data"], "sandbox": info.get("sandbox"), "env_files": ENV_FILES,
                  "solana_rpc": SOLANA_RPC}
 
@@ -93,13 +95,28 @@ def r_run(h, q, b):
     parts = get_json(HARNESS + "/policy").get("partitions") or []
     if parts and b.get("partition") not in parts:
         return 400, {"error": "choose a partition: %s" % ", ".join(parts)}
-    sess = post_json(HARNESS + "/session", {"partition": b.get("partition")})
+    window = None
+    d_from, d_to = (str(b.get("date_from") or "").strip(), str(b.get("date_to") or "").strip())
+    if d_from or d_to:  # dates are inclusive days; the harness wants [start, end) so the end is the day AFTER
+        import datetime as _dt
+        try:
+            rng = (get_json(HARNESS + "/policy").get("partition_info", {}).get(b.get("partition")) or {}).get("data_range") or {}
+            last_day = _dt.datetime.strptime(d_to or (rng.get("max") or "")[:10], "%Y-%m-%d")
+            first_day = _dt.datetime.strptime(d_from, "%Y-%m-%d") if d_from else last_day - _dt.timedelta(days=6)
+            window = {"start": first_day.strftime("%Y-%m-%d"), "end": (last_day + _dt.timedelta(days=1)).strftime("%Y-%m-%d")}
+        except ValueError:
+            return 400, {"error": "dates must be YYYY-MM-DD"}
+    try:
+        sess = post_json(HARNESS + "/session", {"partition": b.get("partition"), "window": window})
+    except urllib.error.HTTPError as e:
+        msg = json.loads(e.read() or b"{}").get("error", "the harness refused this scope")
+        return 400, {"error": msg}
     run_id = uuid.uuid4().hex[:8]
     RUNS[run_id] = {"events": [], "done": False, "session": sess["session"], "t0": time.time(),
-                    "question": question, "rogue": bool(b.get("rogue")), "summary": None, "partition": sess.get("partition"), "pubkey": sess["pubkey"],
+                    "question": question, "rogue": bool(b.get("rogue")), "summary": None, "partition": sess.get("partition"), "scope": sess.get("scope"), "pubkey": sess["pubkey"],
                     "policy_hash": sess["policy_hash"]}
     threading.Thread(target=_worker, args=(run_id, question, bool(b.get("rogue"))), daemon=True).start()
-    return 200, {"run_id": run_id, "pubkey": sess["pubkey"], "policy_hash": sess["policy_hash"], "partition": sess.get("partition")}
+    return 200, {"run_id": run_id, "pubkey": sess["pubkey"], "policy_hash": sess["policy_hash"], "partition": sess.get("partition"), "scope": sess.get("scope")}
 
 
 def r_poll(h, q, b):
@@ -225,7 +242,7 @@ if __name__ == "__main__":
     srv = ThreadingHTTPServer((HOST, PORT), JsonHandler)
     print("web app on http://%s:%d  (harness at %s)\n  mode: %s%s" % (
         HOST, PORT, HARNESS, "ScaleDown models" if SD.enabled else "scripted agents (set SCALEDOWN_API_KEY in .env)",
-        "  + general model " + CODE_LLM.model if CODE_LLM.enabled else ""), flush=True)
+        "  + writer model " + CODE_LLM.label if CODE_LLM.enabled else ""), flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

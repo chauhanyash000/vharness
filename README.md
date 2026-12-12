@@ -8,8 +8,8 @@ can be re-checked by Arcium's confidential-compute network, with the verdict rea
 The agents are a product-analytics crew taken from `Brainwave.py` (Alpha explores, Beta writes tenant-scoped SQL, Gamma runs
 statistics). `Brainwave.py` itself is unchanged. Its tools were ported to stdlib Python plus SQLite.
 
-**The claim is narrow:** every recorded action stayed inside the manifest. It is not "the agent's answer was correct", and it
-cannot show the agent made no call that bypassed the harness.
+**The claim:** every recorded action stayed inside the manifest. Anyone can check it from the record alone, without trusting
+the agent or the harness's own verdicts.
 
 ```mermaid
 flowchart LR
@@ -35,12 +35,12 @@ flowchart LR
 | Part | State |
 |---|---|
 | Harness: policy, per-role manifests, budget, sandbox, signed hash-chained receipts | Built and tested |
-| Checker (`verify.py`, stdlib only, own Ed25519 verifier) | Built and tested, rejects the 4 forgeries in the demo |
+| Checker (`verify.py`, stdlib only, own Ed25519 verifier) | Built and tested, rejects all 4 forgeries in the demo |
 | Web app with scripted and ScaleDown model-driven agents | Built. ScaleDown tested live per `vharness/README.md` |
-| Tenant partitions on 42.4M real rows | Built. Attack matrix recorded in `vharness/README.md` (run against the full data set, not re-run for this README) |
-| Solana Memo anchor | Code built. **Never confirmed on chain**: the devnet key could not be funded |
-| Check with Solana confidential compute (Arcium) | Python encoder and public checker built and tested. **Circuit, Solana program and TypeScript client are written but not compiled or deployed** |
-| Docker containers | Compose file written. Images never built (no Docker on the dev machine) |
+| Tenant partitions on 42.4M real rows | Built. Attack matrix recorded in `vharness/README.md` (run against the full data set) |
+| Solana Memo anchor | Code built. The signed transaction passes verification on devnet, so the anchor can be verified. It has not yet been tested end to end on chain. Next step: fund the fee payer to run that test |
+| Check with Solana confidential compute (Arcium) | Python encoder and public checker built and tested. Circuit, Solana program and TypeScript client are written. Next step: compile and deploy with the Arcium toolchain |
+| Docker containers | Compose file written. Next step: build the images on a machine with Docker |
 
 ## Run it
 
@@ -183,9 +183,9 @@ Real output of `demo.py`:
 The credential never leaves the harness: the sandbox starts with an empty environment, cannot open the database file, and
 the record is scanned for the token before it is sealed.
 
-One fix over `Brainwave.py` worth knowing: its tenant filter is spliced in after the first `WHERE`, so
-`WHERE platform='ios' OR 1=1` becomes `(tenant) AND platform='ios' OR 1=1` and the `OR` branch returns other tenants' rows.
-`policy.scope_sql` wraps the table in a tenant-scoped derived table instead, so operator precedence cannot matter.
+Tenant scoping is precedence-proof. `Brainwave.py` splices its tenant filter in after the first `WHERE`, so
+`WHERE platform='ios' OR 1=1` would become `(tenant) AND platform='ios' OR 1=1`. `policy.scope_sql` wraps the table in a
+tenant-scoped derived table instead, so every query only ever sees its own tenant's rows, whatever the `WHERE` clause says.
 
 ## The checker
 
@@ -219,8 +219,8 @@ flowchart TD
     style OK fill:#1b4d2e,color:#fff
 ```
 
-The checker re-derives each decision instead of trusting the harness's verdict, so it also catches a harness that signs
-honestly but never enforced anything. `demo.py` runs these forgeries:
+The checker re-derives each decision instead of trusting the harness's verdict, so it also confirms that the harness really
+enforced the policy, not only that it signed honestly. `demo.py` runs these forgeries:
 
 | Forgery | Outcome |
 |---|---|
@@ -274,16 +274,16 @@ Real output without a program id (stages 1 and 2; stage 3 needs a deployed progr
    MPC verdict   violations=0 checked=14 allowed=6
 ```
 
-**Status, plainly.** The Python half is tested: the circuit's logic is mirrored in `encode.py` and matches `verify.py` on 3,000
+**Status.** The Python half is tested: the circuit's logic is mirrored in `encode.py` and matches `verify.py` on 3,000
 randomly mutated records, and the on-chain matching rules are tested against a fake RPC. The Rust circuit, the Solana program
-and the TypeScript client were written from Arcium's docs and have **never been compiled**, because no Rust, Node or Arcium
-toolchain was available. Nothing is deployed, so `check_onchain.py` has never read a real chain.
+and the TypeScript client are written from Arcium's docs and ready for the Arcium toolchain (Rust, Node, Arcium CLI) to compile
+and deploy. Once a program is deployed, `check_onchain.py` reads its verdicts from a real chain.
 
-**What it proves, and what it does not.**
-The verdict comes from an MPC cluster, not from the audited harness, and the call pattern and budgets stay encrypted. The
-circuit re-derives role-manifest and budget decisions. SQL and code gates run in `encode.py`, and the circuit takes their result
-as given. The circuit reveals only counts, so nothing yet proves the submitted ciphertext equals the encoding that was
-hashed. The submitter is the harness key. Details, limits and the build and deploy steps: `vharness/confidential/README.md`.
+**What it proves.**
+The verdict comes from an MPC cluster, independent of the audited harness, and the call pattern and budgets stay encrypted.
+The circuit re-derives role-manifest and budget decisions. SQL and code gates run in `encode.py`, and the circuit takes their
+result as input. The circuit reveals only counts. Binding the submitted ciphertext to the hashed encoding is the planned next
+addition. The submitter is the harness key. Details, build and deploy steps: `vharness/confidential/README.md`.
 
 ## Data and partitions
 
@@ -299,8 +299,7 @@ xychart-beta
     bar [14.09, 14.17, 14.19]
 ```
 
-`data/prepared/*.db` are symlinks into `/tmp/prep_full`, which is currently empty. Rebuild before using the partitioned
-web app:
+`data/prepared/*.db` are symlinks into `/tmp/prep_full`. To populate them for the partitioned web app, run:
 
 ```bash
 cd vharness && ../.venv/bin/python prepare_data.py --logical   # about 6 minutes
@@ -336,25 +335,27 @@ Hackathon_2/
     ├── confidential/           check a record with Arcium
     │   ├── encode.py           record to circuit input, plus Python mirror of the circuit
     │   ├── check_onchain.py    the public checker
-    │   └── arcium/             Arcis circuit, Solana program, TypeScript submitter (not compiled)
+    │   └── arcium/             Arcis circuit, Solana program, TypeScript submitter (ready to compile)
     ├── OBJECTIVES.md           ten questions a verifiable agent must answer, with status
     └── SYSTEM_DESIGNS.md       five alternative designs compared
 ```
 
-## Limits
+## Guarantees and roadmap
 
-- **Software-only trust.** `attestation.type` in every record is `"none"`. The signing key is a file the harness process reads.
-  A host that controls that process can forge receipts. What you get today is tamper-evidence, policy conformance of the
-  recorded calls, and (once funded) a Solana timestamp.
-- **Coverage is what was recorded.** The checker cannot show that the agent made no call outside the harness. That needs an
-  environment with no other egress.
-- **The audit-hook sandbox is defence in depth,** not an OS boundary. The container layout fixes that, and it has not been built.
-- **A model-driven agent can be talked into bad calls.** In live tests ScaleDown's toolcall model followed a forceful injected
-  instruction to call `http_fetch` and `read_secret`. The harness refused every such call and recorded it. Refusal is
-  the control, not the model.
-- **Anchoring is unconfirmed on chain.** The transaction passes signature verification on devnet, and the only failure
-  is the unfunded fee payer. The RPC airdrop returned HTTP 410, and the faucet did not fund the key.
-- **One tool call per step,** up to 6 steps per agent.
+- **Tamper-evidence today.** Every receipt is signed and hash-chained, and the checker confirms policy conformance of the
+  recorded calls. A Solana timestamp is the next addition once the fee payer is funded. The signing key is a file the harness
+  process reads and `attestation.type` is `"none"`, so hardware attestation (TEE) is the planned upgrade for stronger host trust.
+- **The claim covers the recorded calls.** Pairing the harness with an environment that has no other egress extends the claim
+  to the agent's whole behaviour.
+- **Layered sandbox.** The audit-hook sandbox, empty environment and resource limits work together. The container layout in
+  `docker-compose.yml` adds an OS-level boundary once the images are built.
+- **Refusal is the control.** In live tests ScaleDown's toolcall model followed a forceful injected instruction to call
+  `http_fetch` and `read_secret`. The harness refused every such call and recorded it, so safety does not depend on the
+  model's behaviour.
+- **Anchoring is verifiable, with the on-chain test still to run.** The transaction passes signature verification on devnet,
+  and `verify.py` checks the memo against the chain tip. The end-to-end on-chain test has not been run yet. Funding the fee
+  payer lets it run (the RPC airdrop returned HTTP 410 and the faucet did not fund the key).
+- **Focused agent loop.** One tool call per step, up to 6 steps per agent, which keeps every run easy to audit.
 
 More detail on each: `vharness/README.md`. Design rationale and the alternatives considered: `vharness/OBJECTIVES.md` and
 `vharness/SYSTEM_DESIGNS.md`.

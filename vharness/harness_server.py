@@ -35,7 +35,7 @@ from solders.keypair import Keypair  # noqa: E402
 
 import anchor as anchor_mod  # noqa: E402
 from harness import Harness, load_or_create_keypair  # noqa: E402
-from policy import Policy  # noqa: E402
+from policy import Policy, narrow_window  # noqa: E402
 from tools import build_demo_db, check_policy_against_data, load_data  # noqa: E402
 from webutil import JsonHandler  # noqa: E402
 
@@ -73,6 +73,40 @@ if _problems:
     sys.exit("policy/data mismatch:\n  " + "\n  ".join(_problems))
 KEYPAIR = load_or_create_keypair(KEY_FILE)
 
+# Data range per partition, so the app can offer sensible dates and the default can be "the latest week of data".
+TIME_CFG = POLICY_DOC.get("time") or ((POLICY_DOC.get("time_window") or {}) and {"column": POLICY_DOC["time_window"].get("column", "__time"),
+                                                                                  "format": POLICY_DOC["time_window"].get("format", "iso")})
+DEFAULT_DAYS = int(POLICY_DOC.get("default_window_days", 7))
+RANGES = {}
+
+
+def _data_range(name):
+    pol = Policy(POLICY_DOC, name) if POLICY_DOC.get("partitions") else Policy(POLICY_DOC)
+    col = (TIME_CFG or {}).get("column")
+    if not col:
+        return None
+    con = STORE.connect(TOKEN, pol.database)
+    try:
+        ds = POLICY.tools["sql_query"]["datasource"]
+        lo, hi = con.execute('SELECT MIN("%s"), MAX("%s") FROM "%s"' % (col, col, ds)).fetchone()
+    finally:
+        con.close()
+    return {"min": str(lo), "max": str(hi)} if lo else None
+
+
+def _latest_window(rng):
+    """The latest DEFAULT_DAYS days of data: ends the day after the last event (exclusive), starts DEFAULT_DAYS earlier."""
+    import datetime as _dt
+    last = _dt.datetime.strptime(rng["max"][:10], "%Y-%m-%d") + _dt.timedelta(days=1)
+    return {"start": (last - _dt.timedelta(days=DEFAULT_DAYS)).strftime("%Y-%m-%dT00:00:00Z"), "end": last.strftime("%Y-%m-%dT00:00:00Z")}
+
+
+for _n in (sorted(POLICY_DOC.get("partitions") or {None: 1}, key=str)):
+    try:
+        RANGES[_n] = _data_range(_n)
+    except Exception as _e:  # a partition without a time column simply has no default window
+        RANGES[_n] = None
+
 SESSIONS = {}
 _LOCK = threading.Lock()
 
@@ -95,22 +129,32 @@ def r_health(h, q, b):
 def r_policy(h, q, b):
     return 200, {"policy": POLICY_DOC, "policy_hash": POLICY.hash, "pubkey": str(KEYPAIR.pubkey()),
                  "partitions": sorted(POLICY_DOC.get("partitions") or {}),
+                 "partition_info": {n: {"data_range": RANGES.get(n), "default_window": _latest_window(RANGES[n]) if RANGES.get(n) else None}
+                                    for n in (POLICY_DOC.get("partitions") or {})},
+                 "default_window_days": DEFAULT_DAYS,
                  "data": {"source": DATA_SOURCE, "description": DATA_DESC},
                  "sandbox": "container" if os.environ.get("SANDBOX_URL") else "local subprocess"}
 
 
 def r_session(h, q, b):
-    """A session is bound to exactly one partition for its whole life. The binding is signed into the record."""
+    """A session is bound to one partition AND one time window for its whole life; both are signed into the record.
+    No window requested means the latest week of data (DEFAULT_DAYS), not everything."""
     part = b.get("partition")
+    req = b.get("window")
+    source = "custom"
     try:
-        pol = Policy(POLICY_DOC, part)
+        if not req and RANGES.get(part):
+            req, source = _latest_window(RANGES[part]), "default"
+        pol = Policy(POLICY_DOC, part, req)
     except ValueError as e:
         return 400, {"error": str(e)}
     sid = secrets.token_urlsafe(16)  # 128 bits: holding the id IS the capability to use this partition
     work = os.path.join(WORK_ROOT, sid, "work")
     with _LOCK:
         SESSIONS[sid] = {"h": Harness(pol, STORE, TOKEN, KEYPAIR, work), "record": None}
-    return 200, {"session": sid, "pubkey": str(KEYPAIR.pubkey()), "policy_hash": pol.hash, "partition": pol.partition}
+    return 200, {"session": sid, "pubkey": str(KEYPAIR.pubkey()), "policy_hash": pol.hash, "partition": pol.partition,
+                 "scope": {"partition": pol.partition, "window": pol.requested_window, "window_source": source if pol.requested_window else "none",
+                           "data_range": RANGES.get(part), "default_days": DEFAULT_DAYS}}
 
 
 def r_call(h, q, b):

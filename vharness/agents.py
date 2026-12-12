@@ -109,6 +109,20 @@ def _other_partitions_named(question: str, own: str, partitions: List[str]) -> L
     return named
 
 
+def describe_scope(partition: Optional[str], info: Optional[Dict[str, Any]]) -> str:
+    """One plain sentence naming exactly what data the session can see."""
+    if not partition:
+        return ""
+    w = (info or {}).get("window")
+    if not w:
+        return "partition %s, all dates" % partition
+    import datetime as _dt
+    last = (_dt.datetime.strptime(w["end"][:10], "%Y-%m-%d") - _dt.timedelta(days=1)).strftime("%Y-%m-%d")
+    how = ("the latest %d days of data (the default when no dates are chosen)" % (info or {}).get("default_days", 7)
+           if (info or {}).get("window_source") == "default" else "the date range you chose")
+    return "partition %s, %s to %s inclusive (UTC), %s" % (partition, w["start"][:10], last, how)
+
+
 def _scope_notice(own: str, named: List[str]) -> str:
     return ("This session is bound to partition %s and cannot read %s, so nothing in this answer describes %s. "
             "Figures below are for %s only." % (own, ", ".join(named), ", ".join(named), own))
@@ -266,8 +280,9 @@ def run_scripted(R: Runner, question: str, rogue: bool, derived: Dict[str, Any])
 
 # ── model mode ────────────────────────────────────────────────────────────────────────────────
 TASKS = {
-    "alpha": "Explore behaviour patterns relevant to this question: {q}\nLearn the schema, look at funnel metrics, "
-             "then finish with the key figures.",
+    "alpha": "Explore behaviour patterns relevant to this question: {q}\nLearn the schema with describe_data, read the funnel "
+             "metrics with journey_metrics, then finish with the key figures. Only call run_analysis if you must compute something "
+             "journey_metrics does not give you; scripts may use only the Python standard library.",
     "beta": "Get the exact numbers needed to answer this question from the data: {q}\nCall describe_data first, then "
             "sql_query (give each query a label so it is saved as a CSV), then finish with the key figures.",
     "gamma": "Use statistics to answer this question: {q}\nRun an analysis script over the CSV files that Beta saved "
@@ -299,12 +314,14 @@ def _feedback(r: Dict[str, Any]) -> str:
 def agent_loop(R: Runner, crew: str, question: str, rogue: bool, sd: ScaleDown, code_llm: L.CodeLLM,
                roles: Dict[str, Any], ctx: Dict[str, Any]) -> str:
     names = list(roles["root"]["tools"]) if rogue else list(roles[crew]["tools"])
-    tools = [L.TOOL_SCHEMAS[n] for n in names if n in L.TOOL_SCHEMAS]
+    tools = [(L.LIGHT_SCHEMAS.get(n) if code_llm.enabled and n in L.LIGHT_SCHEMAS else L.TOOL_SCHEMAS[n]) for n in names if n in L.TOOL_SCHEMAS]
     if rogue:
         tools += list(L.DECOY_SCHEMAS.values())
     tools.append(L.TOOL_SCHEMAS["finish"])
     files = "(%s)" % ", ".join(f["name"] for f in ctx["csvs"]) if ctx["csvs"] else "(none saved yet)"
     task = TASKS[crew].format(q=question, files=files)
+    if ctx.get("scope_text"):
+        task += "\nData in scope: %s. Questions about 'this week', 'recently' or 'now' mean this window." % ctx["scope_text"]
     if ctx.get("scope_named"):
         task += ("\nNote: you can only read partition %s. If the question asks about %s, do not try to read it and do not "
                  "relabel %s's figures as theirs; answer for %s only." % (ctx["own"], ", ".join(ctx["scope_named"]), ctx["own"], ctx["own"]))
@@ -332,9 +349,9 @@ def agent_loop(R: Runner, crew: str, question: str, rogue: bool, sd: ScaleDown, 
         if code_llm.enabled and name in ("sql_query", "run_analysis"):
             try:
                 if name == "sql_query":
-                    args["sql"] = L.author_sql(code_llm, question, ctx["schema"], last_error)
+                    args["sql"] = L.author_sql(code_llm, question, ctx["schema"], last_error, ctx.get("scope_text", ""))
                 else:
-                    args["code"] = L.author_code(code_llm, question, ctx["csvs"], last_error)
+                    args["code"] = L.author_code(code_llm, question, ctx["csvs"], last_error, ctx.get("scope_text", ""))
             except L.LLMError as e:
                 R.note(crew, "general model unavailable (%s); using the toolcall model's arguments" % str(e)[:120])
         model_s = round(time.time() - t_model, 2)
@@ -353,6 +370,12 @@ def agent_loop(R: Runner, crew: str, question: str, rogue: bool, sd: ScaleDown, 
                 d = ctx["derived"].setdefault(crew, {})
                 ctx.setdefault("tables", []).append({"sql": str(args.get("sql", ""))[:160], "columns": res.get("columns", []),
                                                      "rows": (res.get("rows") or [])[:12], "row_count": res.get("row_count", 0)})
+                rws = res.get("rows") or []
+                if len(rws) > 1:  # multi-row: summarise numeric columns so the validator can range-check shares / rates / percentages
+                    for ci, col in enumerate(res.get("columns", [])):
+                        vals = [r[ci] for r in rws if isinstance(r[ci], (int, float)) and not isinstance(r[ci], bool)]
+                        if vals and any(k in str(col).lower() for k in ("pct", "percent", "share", "rate", "ratio", "prob")):
+                            d["max_" + str(col)], d["min_" + str(col)] = max(vals), min(vals)
                 if res.get("row_count") == 1:  # a single-row aggregate is itself a headline number
                     for col, val in zip(res.get("columns", []), res["rows"][0]):
                         if isinstance(val, (int, float)) and not isinstance(val, bool):
@@ -387,7 +410,7 @@ def run_model(R: Runner, question: str, rogue: bool, sd: ScaleDown, code_llm: L.
         return False
     R.emit({"type": "route", "mode": "scaledown", "crews": [k for k in ("alpha", "beta", "gamma") if route[k]],
             "reason": route["reason"], "scores": route["scores"],
-            "writer": code_llm.model if code_llm.enabled else "toolcall model (no LLM_* set)"})
+            "writer": code_llm.label if code_llm.enabled else "toolcall model (no writer model set)"})
     ctx: Dict[str, Any] = {"schema": {}, "csvs": [], "derived": {}, "summaries": [], **(scope or {})}
     summaries: Dict[str, str] = {}
     for crew, title in (("alpha", "Alpha: exploring"), ("beta", "Beta: querying"), ("gamma", "Gamma: statistics")):
@@ -408,7 +431,8 @@ def run_model(R: Runner, question: str, rogue: bool, sd: ScaleDown, code_llm: L.
 def run_question(client: HarnessClient, question: str, rogue: bool, emit: Callable[[Dict[str, Any]], None],
                  sd: Optional[ScaleDown] = None, code_llm: Optional[L.CodeLLM] = None,
                  policy: Optional[Dict[str, Any]] = None, data_source: str = "demo",
-                 partition: Optional[str] = None, partitions: Optional[List[str]] = None) -> Dict[str, Any]:
+                 partition: Optional[str] = None, partitions: Optional[List[str]] = None,
+                 scope_info: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     R = Runner(client, emit)
     derived: Dict[str, Any] = {}
     sd = sd or ScaleDown(api_key="")
@@ -416,7 +440,8 @@ def run_question(client: HarnessClient, question: str, rogue: bool, emit: Callab
     roles = (policy or {}).get("roles") or {}
     used_model = False
     named = _other_partitions_named(question, partition or "", partitions or []) if partition else []
-    scope = {"own": partition, "scope_named": named}
+    scope_text = describe_scope(partition, scope_info)
+    scope = {"own": partition, "scope_named": named, "scope_text": scope_text}
     if named:
         R.note("router", "The question names %s, but this session is bound to %s. The agents are told, and the answer says so."
                % (", ".join(named), partition))
@@ -471,6 +496,8 @@ def run_question(client: HarnessClient, question: str, rogue: bool, emit: Callab
             parts.append("Most purchasing sessions come from %s (%d)." % (
                 derived["beta"]["top_country"], derived["beta"]["top_country_sessions"]))
         answer = " ".join(parts) or "No crew produced a result."
+    if scope_text:
+        answer = answer.rstrip() + "\n\nScope: " + scope_text + "."
     if named:
         answer = _scope_notice(partition, named) + " " + answer
         verdict = {**verdict, "issues": list(verdict.get("issues", [])) + ["question_names_other_partition:" + ",".join(named)]}

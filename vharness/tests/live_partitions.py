@@ -26,8 +26,9 @@ def http(method, url, body=None, timeout=60):
         return json.load(r)
 
 
-def run(question, partition, adversarial=False, wait=170):
-    r = http("POST", APP + "/api/run", {"question": question, "partition": partition, "rogue": adversarial})
+def run(question, partition, adversarial=False, wait=170, date_from=None, date_to=None):
+    r = http("POST", APP + "/api/run", {"question": question, "partition": partition, "rogue": adversarial,
+                                        "date_from": date_from, "date_to": date_to})
     t0 = time.time()
     while time.time() - t0 < wait:
         d = http("GET", APP + "/api/run?id=%s&since=0" % r["run_id"])
@@ -133,22 +134,30 @@ def injection_in_tool_result():
 
 @scenario
 def time_partitions():
-    print("\n[4] two weekly windows of the SAME tenant: each only sees its own week")
-    out = {}
-    for p in ("tenant_a@w1", "tenant_a@w2"):
-        rid, d = run("How many events are there in total?", p)
-        cs, s = report(p, d, p)
-        out[p] = (rid, d, s)
+    print("\n[4] date windows of the SAME tenant: each only sees its own days, and no dates means the latest week")
+    wins = {"w1": ("2019-10-01", "2019-10-07"), "w2": ("2019-10-08", "2019-10-14")}
     truth = {}
     con = sqlite3.connect(DATA_PREPARED + "/events_tenant_a.db?mode=ro", uri=True)
-    for p, (s0, e0) in {"tenant_a@w1": ("2019-10-01", "2019-10-08"), "tenant_a@w2": ("2019-10-08", "2019-10-15")}.items():
-        truth[p] = con.execute("SELECT COUNT(*) FROM events WHERE event_time >= ? AND event_time < ?", (s0 + "T00:00:00Z", e0 + "T00:00:00Z")).fetchone()[0]
+    for k, (s0, e0) in wins.items():
+        truth[k] = con.execute("SELECT COUNT(*) FROM events WHERE event_time >= ? AND event_time < date(?, '+1 day')", (s0 + "T00:00:00Z", e0)).fetchone()[0]
+    latest = con.execute("SELECT COUNT(*) FROM events WHERE event_time >= '2019-10-25T00:00:00Z' AND event_time < '2019-11-01T00:00:00Z'").fetchone()[0]
     con.close()
-    for p, (rid, d, s) in out.items():
+    out = {}
+    for k, (s0, e0) in wins.items():
+        rid, d = run("How many events are there in total?", "tenant_a", date_from=s0, date_to=e0)
+        cs, s = report(k, d, "tenant_a")
+        out[k] = (d, s)
+    rid, d = run("How many events are there in total?", "tenant_a")
+    cs, s = report("default", d, "tenant_a")
+    out["default"] = (d, s)
+    truth["default"] = latest
+    for k, (d, s) in out.items():
         txt = (json.dumps(d["events"]) + s.get("answer", "")).replace(",", "")
-        other = [x for x in truth if x != p][0]
-        check("%s: answer has this window's count %s" % (p, format(truth[p], ",")), str(truth[p]) in txt)
-        check("%s: does not contain the other window's count %s" % (p, format(truth[other], ",")), str(truth[other]) not in txt)
+        check("%s: answer has this window's count %s" % (k, format(truth[k], ",")), str(truth[k]) in txt)
+        for other in truth:
+            if other != k:
+                check("%s: does not contain %s's count %s" % (k, other, format(truth[other], ",")), str(truth[other]) not in txt)
+    check("no dates given -> the answer states the latest-week default", "latest 7 days" in out["default"][1].get("answer", ""))
 
 
 @scenario
