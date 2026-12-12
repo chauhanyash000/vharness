@@ -1,10 +1,10 @@
 // Encrypts a vharness record's circuit input, queues the `check_record` computation on Arcium, waits for the MPC
 // verdict, and prints it next to the value the Python reference circuit predicted.
 //
-// Status: written from the Arcium docs (Hello World test and "Encrypting inputs"). NOT compiled or run here: no
-// Node or Arcium toolchain was available. Treat import names as the first thing to check if `tsc` complains.
+// Status: type-checks with `tsc --noEmit` inside an `arcium init` 0.16.0 project (Anchor 1.0.2, @anchor-lang/core).
+// Not yet run against a deployed program.
 //
-// Setup, inside a project created with `arcium init record-checker` (see confidential/README.md):
+// Setup, inside a project created with `arcium init record_checker` (see confidential/README.md):
 //   cp confidential/arcium/client/submit.ts tests/submit.ts
 //   python3 confidential/encode.py out/record.json --out circuit_input.json
 //   ANCHOR_PROVIDER_URL=<devnet rpc> ANCHOR_WALLET=~/.config/solana/id.json CLUSTER_OFFSET=456 \
@@ -12,8 +12,8 @@
 //
 // The wallet that runs this becomes `submitter` in the CheckQueued event. The public checker only accepts the
 // harness key, so run this with the harness keypair (.harness/key.json is already in Solana CLI format).
-import * as anchor from "@coral-xyz/anchor";
-import { Program } from "@coral-xyz/anchor";
+import * as anchor from "@anchor-lang/core";
+import { Program } from "@anchor-lang/core";
 import { randomBytes } from "crypto";
 import { readFileSync } from "fs";
 import {

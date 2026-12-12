@@ -1,7 +1,7 @@
 // Arcis circuit: re-derive every recorded allow/deny decision from integers, inside Arcium MPC.
 //
-// Status: written from the Arcium docs (Arcis 0.x, hello-world and order-book examples). NOT compiled
-// here: no Rust or Arcium toolchain was available. Build with `arcium build` and fix any compiler complaints.
+// Status: compiles with Arcium CLI 0.16.0 (`arcium build` exits 0 and writes build/check_record.arcis and .hash).
+// Not yet run on a live MPC cluster.
 // Its logic is mirrored line for line by confidential/encode.py::reference_check, which is tested.
 //
 // Input layout (must match confidential/encode.py):

@@ -1,9 +1,8 @@
 // Solana program (an Arcium MXE) that queues the `check_record` circuit and publishes its verdict as events.
 //
-// Status: written from the Arcium docs (Hello World and "Solana program overview", account structs copied from there).
-// NOT compiled or deployed here: no Rust, Anchor or Arcium toolchain was available. Generate a project with
-// `arcium init record-checker`, replace its program lib.rs with this file, and let `arcium build` report mismatches.
-// The generated callback output type (`CheckRecordOutput`) may differ in shape from the destructuring below.
+// Status: compiles with Arcium CLI 0.16.0 and Anchor 1.0.2 (`arcium build` exits 0, 487 KB .so, IDL generated).
+// Not yet deployed. The program id below is the one `arcium init record_checker` generated for this keypair; if you
+// scaffold your own project, run `anchor keys sync` so the id matches your target/deploy keypair.
 //
 // Event layouts are read by confidential/check_onchain.py. If you change a field, change decode_event() there.
 use anchor_lang::prelude::*;
@@ -11,7 +10,7 @@ use arcium_anchor::prelude::*;
 
 const COMP_DEF_OFFSET_CHECK_RECORD: u32 = comp_def_offset("check_record");
 
-declare_id!("YOUR_PROGRAM_ID_HERE"); // `arcium init` generates this; keep it in sync with `anchor keys sync`
+declare_id!("6jPxY8fXrUxXDFuQFpB7otG7HNUwmJgoASfkq6ctg8Y5"); // keep in sync with `anchor keys sync`
 
 #[arcium_program]
 pub mod record_checker {

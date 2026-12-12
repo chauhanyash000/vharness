@@ -39,7 +39,7 @@ flowchart LR
 | Web app with scripted and ScaleDown model-driven agents | Built. ScaleDown tested live per `vharness/README.md` |
 | Tenant partitions on 42.4M real rows | Built. Attack matrix recorded in `vharness/README.md` (run against the full data set) |
 | Solana Memo anchor | Code built. The signed transaction passes verification on devnet, so the anchor can be verified. It has not yet been tested end to end on chain. Next step: fund the fee payer to run that test |
-| Check with Solana confidential compute (Arcium) | Python encoder and public checker built and tested. Circuit, Solana program and TypeScript client are written. Next step: compile and deploy with the Arcium toolchain |
+| Check with Solana confidential compute (Arcium) | Python encoder and public checker built and tested. Circuit, Solana program and TypeScript client compile with Arcium CLI 0.16.0 and Anchor 1.0.2. Next step: deploy to devnet |
 | Docker containers | Compose file written. Next step: build the images on a machine with Docker |
 
 ## Run it
@@ -275,9 +275,10 @@ Real output without a program id (stages 1 and 2; stage 3 needs a deployed progr
 ```
 
 **Status.** The Python half is tested: the circuit's logic is mirrored in `encode.py` and matches `verify.py` on 3,000
-randomly mutated records, and the on-chain matching rules are tested against a fake RPC. The Rust circuit, the Solana program
-and the TypeScript client are written from Arcium's docs and ready for the Arcium toolchain (Rust, Node, Arcium CLI) to compile
-and deploy. Once a program is deployed, `check_onchain.py` reads its verdicts from a real chain.
+randomly mutated records, and the on-chain matching rules are tested against a fake RPC. The Rust circuit and the Solana program
+compile with Arcium CLI 0.16.0 and Anchor 1.0.2 (program id `6jPxY8fXrUxXDFuQFpB7otG7HNUwmJgoASfkq6ctg8Y5`), and the TypeScript
+client type-checks. The next step is a devnet deploy, which needs a funded wallet. Once the program is deployed,
+`check_onchain.py` reads its verdicts from a real chain.
 
 **What it proves.**
 The verdict comes from an MPC cluster, independent of the audited harness, and the call pattern and budgets stay encrypted.
@@ -335,7 +336,7 @@ Hackathon_2/
     ├── confidential/           check a record with Arcium
     │   ├── encode.py           record to circuit input, plus Python mirror of the circuit
     │   ├── check_onchain.py    the public checker
-    │   └── arcium/             Arcis circuit, Solana program, TypeScript submitter (ready to compile)
+    │   └── arcium/             Arcis circuit, Solana program, TypeScript submitter (compiled)
     ├── OBJECTIVES.md           ten questions a verifiable agent must answer, with status
     └── SYSTEM_DESIGNS.md       five alternative designs compared
 ```

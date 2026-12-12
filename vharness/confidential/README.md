@@ -10,13 +10,13 @@ is published as a Solana event that anyone can read with no wallet and no SOL.
 |---|---|---|
 | Record to circuit input, plus a Python mirror of the circuit | `encode.py` | Built. Tested against `verify.py` on 3,000 mutated records. |
 | Public checker anyone can run | `check_onchain.py` | Built. Tested against a fake RPC. Never run against a live chain. |
-| Arcis circuit | `arcium/encrypted-ixs/check_record.rs` | Written from the docs. **Not compiled.** |
-| Solana (MXE) program | `arcium/programs/record_checker/src/lib.rs` | Written from the docs. **Not compiled or deployed.** |
-| Submitter | `arcium/client/submit.ts` | Written from the docs. **Not compiled or run.** |
+| Arcis circuit | `arcium/encrypted-ixs/check_record.rs` | Compiled with Arcium CLI 0.16.0 (`arcium build`). |
+| Solana (MXE) program | `arcium/programs/record_checker/src/lib.rs` | Compiled with Anchor 1.0.2 (487 KB .so, IDL generated). Deploy is the next step. |
+| Submitter | `arcium/client/submit.ts` | Type-checks with `tsc`. Runs once the program is deployed. |
 
-No Rust, Anchor, Node or Arcium toolchain was available when this was written, so the three Arcium files have not met a
-compiler. Expect to fix small mismatches (the generated `CheckRecordOutput` shape and TypeScript import names are the
-likeliest). No program is deployed, so `deployment.json` has no program id.
+The three Arcium files build with Arcium CLI 0.16.0, Anchor 1.0.2, Solana CLI 3.1.10 and Node 22, on x86_64 Linux. The
+program id is `6jPxY8fXrUxXDFuQFpB7otG7HNUwmJgoASfkq6ctg8Y5`. The next step is deploying to devnet, which needs a devnet
+wallet with about 6 SOL. `deployment.json` gets the program id once the deploy completes.
 
 ## Check a record (anyone)
 
