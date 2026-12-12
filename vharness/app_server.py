@@ -76,6 +76,9 @@ def r_index(h, q, b):
         return 200, (fh.read(), "text/html; charset=utf-8")
 
 
+def r_config(h, q, b):
+    with open(os.path.join(HERE, "static", "config.js"), "rb") as fh:
+        return 200, (fh.read(), "text/javascript; charset=utf-8")
 def r_policy(h, q, b):
     return 200, get_json(HARNESS + "/policy")
 
@@ -232,8 +235,10 @@ def r_anchor(h, q, b):
         return 200, {"ok": False, "error": str(e)[:300], "address": run["pubkey"]}
 
 
+# Browsers on the public GitHub Pages frontend may call this API; nobody else's origin is allowed. Set CORS_ORIGIN="" to disable.
+JsonHandler.cors_origin = os.environ.get("CORS_ORIGIN", "https://chauhanyash000.github.io") or None
 JsonHandler.routes = {
-    ("GET", "/"): r_index, ("GET", "/api/policy"): r_policy, ("GET", "/api/status"): r_status, ("POST", "/api/run"): r_run,
+    ("GET", "/"): r_index, ("GET", "/config.js"): r_config, ("GET", "/api/policy"): r_policy, ("GET", "/api/status"): r_status, ("POST", "/api/run"): r_run,
     ("GET", "/api/run"): r_poll, ("POST", "/api/verify"): r_verify, ("POST", "/api/report"): r_report, ("POST", "/api/tamper"): r_tamper,
     ("GET", "/api/record"): r_record, ("POST", "/api/anchor"): r_anchor,
 }

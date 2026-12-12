@@ -13,6 +13,14 @@ class JsonHandler(BaseHTTPRequestHandler):
     """Subclasses set `routes`: {(METHOD, path): fn(handler, query, body) -> (status, payload)}."""
     routes: Dict[Tuple[str, str], Callable] = {}
     server_version = "vharness"
+    cors_origin: Optional[str] = None  # set by the web app only; the harness stays same-origin/loopback
+
+    def _cors(self) -> None:
+        if self.cors_origin and self.headers.get("Origin") == self.cors_origin:
+            self.send_header("Access-Control-Allow-Origin", self.cors_origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
     def log_message(self, fmt, *args):  # quiet
         pass
@@ -23,6 +31,7 @@ class JsonHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        self._cors()
         self.end_headers()
         self.wfile.write(data)
 
@@ -56,6 +65,12 @@ class JsonHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         self._dispatch("POST")
+
+    def do_OPTIONS(self):  # CORS preflight
+        self.send_response(204)
+        self._cors()
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
 
 def post_json(url: str, payload: Dict[str, Any], timeout: int = 60) -> Dict[str, Any]:
